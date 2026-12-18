@@ -1,7 +1,7 @@
 {
   "name": "xanar-bot",
-  "productName": "Xanar Bot",
-  "version": "1.0.6",
+  "productName": "Xanardevbuild",
+  "version": "1.0.7",
   "description": "Multi-bot AI runner powered by NVIDIA's API, with per-bot names, icons and switchable models",
   "main": "main.js",
   "author": "xomaim",
@@ -17,12 +17,12 @@
   },
   "build": {
     "appId": "com.xanar.bot",
-    "productName": "Xanar Bot",
+    "productName": "Xanardevbuild",
     "files": ["main.js", "server.js", "public/**/*", "package.json"],
     "directories": { "output": "dist" },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Xanar-Bot-Setup-${version}.${ext}" },
+    "win": { "icon": "build/icon.ico", "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Xanardevbuild-Setup-${version}.${ext}" },
     "nsis": { "oneClick": true, "perMachine": false },
-    "mac": { "target": "dmg", "category": "public.app-category.productivity", "artifactName": "Xanar-Bot-${version}.${ext}" },
-    "linux": { "target": "AppImage", "category": "Utility", "artifactName": "Xanar-Bot-${version}.${ext}" }
+    "mac": { "target": "dmg", "category": "public.app-category.productivity", "artifactName": "Xanardevbuild-${version}.${ext}" },
+    "linux": { "target": "AppImage", "category": "Utility", "artifactName": "Xanardevbuild-${version}.${ext}" }
   }
 }
