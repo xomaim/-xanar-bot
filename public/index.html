@@ -10,10 +10,6 @@
 <section id="login">
   <div class="l-art">
     <div id="art"></div>
-    <div class="art-actions">
-      <button type="button" class="link" id="artBtn">Change picture</button>
-      <button type="button" class="link" id="artReset">Default</button>
-    </div>
   </div>
   <form class="l-form" id="loginForm" autocomplete="on">
     <h1>hello baby</h1>
@@ -23,13 +19,10 @@
     <label class="uf"><small>PASSWORD</small>
       <div class="pw"><input id="lPass" type="password" placeholder="Enter your password" autocomplete="current-password"><button type="button" id="eye" title="Show password">&#128065;</button></div>
     </label>
-    <label class="rem">Remember me <input type="checkbox" id="lRem"></label>
     <p class="lerr" id="lErr"></p>
     <button class="signin">sign in</button>
-    <button type="button" class="link small" id="forgot">Forgot password?</button>
   </form>
 </section>
-<input type="file" id="artFile" accept="image/*" hidden>
 
 <div class="app">
   <aside class="sidebar">
@@ -38,7 +31,7 @@
     </div>
     <div class="pinned" id="pinned"></div>
     <div class="list" id="list"></div>
-    <div class="side-foot" id="signOut" title="Click to sign out"><div class="me-av">X</div><span id="userName">Xanar</span></div>
+    <div class="side-foot"><div class="me-av">X</div><span id="userName">Xanar</span></div>
   </aside>
 
   <main class="main">
@@ -48,7 +41,6 @@
       <div class="top-right">
         <select id="modelSelect" title="AI model"></select>
         <button class="ghost" id="editBot">Edit bot</button>
-        <button class="ghost" id="picBtn" title="Change picture">&#128444;</button>
         <button class="ghost" id="keyBtn" title="NVIDIA API key">🔑</button>
       </div>
     </header>
