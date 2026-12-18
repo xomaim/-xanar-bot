@@ -347,13 +347,21 @@ function mascot(vb = "0 0 400 500") {
 }
 const getArt = () => store.get("art", null);
 function artNode(tall) {
-  const a = getArt();
-  if (a) { const i = document.createElement("img"); i.src = a; i.alt = ""; return i; }
-  const d = document.createElement("div");
-  d.style.display = "contents";
-  d.innerHTML = tall ? mascot() : mascot("70 90 260 270");
-  return d.firstElementChild;
+  const fallback = () => {
+    const d = document.createElement("div");
+    d.innerHTML = tall ? mascot() : mascot("70 90 260 270");
+    return d.firstElementChild;
+  };
+  // 1) picture chosen in the app, 2) public/login-art.png if you added one, 3) built-in mascot
+  const src = getArt() || (defaultArtMissing ? null : "login-art.png");
+  if (!src) return fallback();
+  const i = document.createElement("img");
+  i.alt = "";
+  i.onerror = () => { defaultArtMissing = true; i.replaceWith(fallback()); };
+  i.src = src;
+  return i;
 }
+let defaultArtMissing = false;
 function updateArt() { $("#art").replaceChildren(artNode(true)); }
 
 // typing animation shown while the bot is working
