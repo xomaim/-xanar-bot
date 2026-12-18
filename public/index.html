@@ -24,6 +24,7 @@
       <div class="top-right">
         <select id="modelSelect" title="AI model"></select>
         <button class="ghost" id="editBot">Edit bot</button>
+        <button class="ghost" id="keyBtn" title="NVIDIA API key">🔑</button>
       </div>
     </header>
     <div class="messages" id="messages"></div>
@@ -55,6 +56,19 @@
       <span class="spacer"></span>
       <button type="button" class="ghost" id="cancel">Cancel</button>
       <button class="primary" id="save">Save</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="keyDlg">
+  <form method="dialog" id="keyForm">
+    <h3>NVIDIA API key</h3>
+    <p class="hint">Stored encrypted on this computer and only ever sent to NVIDIA. Get one free at build.nvidia.com.</p>
+    <label>Key<input id="fKey" type="password" placeholder="nvapi-..." autocomplete="off"></label>
+    <p class="hint err" id="keyErr"></p>
+    <div class="actions">
+      <span class="spacer"></span>
+      <button type="button" class="ghost" id="keyCancel">Cancel</button>
+      <button class="primary">Save</button>
     </div>
   </form>
 </dialog>

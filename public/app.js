@@ -149,7 +149,11 @@ async function send(text) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model: b.model, messages, temperature: b.temp }),
     });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      if (j.needsKey) openKey(j.error);
+      throw new Error(j.error || r.statusText);
+    }
     const reader = r.body.getReader(), dec = new TextDecoder();
     let buf = "";
     for (;;) {
@@ -256,15 +260,37 @@ $("#form").onsubmit = (e) => {
   send(t);
 };
 
+// ---- API key dialog ----
+function openKey(msg = "") {
+  $("#keyErr").textContent = msg;
+  $("#fKey").value = "";
+  $("#keyDlg").showModal();
+}
+$("#keyBtn").onclick = () => openKey();
+$("#keyCancel").onclick = () => $("#keyDlg").close();
+$("#keyForm").onsubmit = async () => {
+  const key = $("#fKey").value.trim();
+  if (!key) return;
+  await fetch("/api/key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) });
+  loadModels();
+};
+
 // ---- boot ----
-renderAll();
-fetch("/api/models")
-  .then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(new Error(j.error)))))
-  .then(({ models: m }) => {
-    models = m;
+async function loadModels() {
+  try {
+    const r = await fetch("/api/models");
+    const j = await r.json();
+    if (!r.ok) { const e = new Error(j.error); e.needsKey = j.needsKey; throw e; }
+    models = j.models;
     // give any bot without a model a sensible default
-    const pref = m.find((x) => /llama-3\.3-70b/.test(x)) || m.find((x) => /llama/.test(x)) || m[0];
-    bots.forEach((b) => { if (!b.model || !m.includes(b.model)) b.model = pref; });
+    const pref = models.find((x) => /llama-3\.3-70b/.test(x)) || models.find((x) => /llama/.test(x)) || models[0];
+    bots.forEach((b) => { if (!b.model || !models.includes(b.model)) b.model = pref; });
     save(); renderAll();
-  })
-  .catch((e) => { renderAll(); addMsg("assistant", "Couldn't load models: " + e.message, "err"); });
+  } catch (e) {
+    renderAll();
+    if (e.needsKey) { if (!$("#keyDlg").open) openKey(e.message); }
+    else addMsg("assistant", "Couldn't load models: " + e.message, "err");
+  }
+}
+renderAll();
+loadModels();

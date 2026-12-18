@@ -1,9 +1,28 @@
 {
   "name": "xanar-bot",
+  "productName": "Xanar Bot",
   "version": "1.0.0",
   "description": "Multi-bot AI runner powered by NVIDIA's API, with per-bot names, icons and switchable models",
-  "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
-  "license": "MIT"
+  "main": "main.js",
+  "author": "xomaim",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "web": "node server.js",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.xanar.bot",
+    "productName": "Xanar Bot",
+    "files": ["main.js", "server.js", "public/**/*", "package.json"],
+    "directories": { "output": "dist" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Xanar-Bot-Setup-${version}.${ext}" },
+    "nsis": { "oneClick": true, "perMachine": false },
+    "mac": { "target": "dmg", "category": "public.app-category.productivity", "artifactName": "Xanar-Bot-${version}.${ext}" },
+    "linux": { "target": "AppImage", "category": "Utility", "artifactName": "Xanar-Bot-${version}.${ext}" }
+  }
 }

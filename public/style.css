@@ -59,6 +59,7 @@ dialog input[type=range]{width:100%}
 .shape.sel{border-color:#fff}
 .shape svg{width:100%;height:100%}
 input[type=color]{width:42px;height:42px;border:0;background:none;padding:0}
+.hint{color:var(--dim);font-size:13px;margin:4px 0}.hint.err{color:#ff8d8d}
 .icon-preview{display:flex;justify-content:center;margin:6px 0}
 .icon-preview .av{width:72px;height:72px;font-size:38px}
 .actions{display:flex;gap:8px;margin-top:14px}.spacer{flex:1}
