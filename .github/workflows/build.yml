@@ -24,8 +24,8 @@ jobs:
       - run: npm install
       - name: Prepare Miku application icon
         run: |
-          npm install --no-save sharp png-to-ico
-          node -e "const fs=require('fs'),sharp=require('sharp'),pngToIco=require('png-to-ico');(async()=>{fs.mkdirSync('build',{recursive:true});const png=await sharp('public/login-art.png').resize(256,256,{fit:'cover',position:'centre'}).png().toBuffer();fs.writeFileSync('build/icon.ico',await pngToIco([png]));})();"
+          npm install --no-save sharp
+          node -e "const fs=require('fs'),sharp=require('sharp');(async()=>{fs.mkdirSync('build',{recursive:true});const png=await sharp('public/login-art.png').resize(256,256,{fit:'cover',position:'centre'}).png().toBuffer();const header=Buffer.alloc(22);header.writeUInt16LE(0,0);header.writeUInt16LE(1,2);header.writeUInt16LE(1,4);header.writeUInt8(0,6);header.writeUInt8(0,7);header.writeUInt8(0,8);header.writeUInt8(0,9);header.writeUInt16LE(1,10);header.writeUInt16LE(32,12);header.writeUInt32LE(png.length,14);header.writeUInt32LE(22,18);fs.writeFileSync('build/icon.ico',Buffer.concat([header,png]));})().catch(e=>{console.error(e);process.exit(1)});"
       - name: Build and publish
         run: npx electron-builder --publish always
         env:
