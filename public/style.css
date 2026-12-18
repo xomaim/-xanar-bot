@@ -1,15 +1,15 @@
-:root{--blue:#0a9af5;--blue-d:#0786d6;--bg:#fff;--panel:#f6f8fa;--bubble:#f0f2f5;--text:#1b1d21;--dim:#8a909b;--line:#e3e6ea;--accent:#0a9af5}
+:root{color-scheme:dark;--blue:#0a9af5;--blue-d:#0786d6;--bg:#0b0c0f;--panel:#14161b;--bubble:#20232a;--text:#f2f4f8;--dim:#9299a6;--line:#2b2f38;--accent:#0a9af5}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
 button,select,input,textarea{font:inherit;color:inherit}
 .link{background:none;border:0;color:var(--blue);cursor:pointer;padding:4px 6px;font-size:13px}.link:hover{text-decoration:underline}.link.small{display:block;margin:10px auto 0;color:var(--dim)}
 
 /* ---------- login ---------- */
-#login{position:fixed;inset:0;z-index:50;background:#fff;display:flex}
+#login{position:fixed;inset:0;z-index:50;background:#111318;display:flex}
 .l-art{flex:0 0 auto;max-width:48vw;display:flex;flex-direction:column;justify-content:flex-end;position:relative;overflow:hidden;background:#fff}
 #art{flex:1;display:flex;align-items:flex-end;justify-content:flex-start;min-height:0}
 #art svg{height:100vh;width:auto;max-width:48vw}
-#art img{display:block;height:100vh;width:auto;max-width:48vw;object-fit:contain;object-position:left bottom}
+#art img{display:block;height:auto;width:auto;max-height:84vh;max-width:42vw;object-fit:contain;object-position:center bottom;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .art-actions{position:absolute;left:10px;top:8px;display:flex;gap:4px;opacity:.55}.art-actions:hover{opacity:1}
 .l-form{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 6vw;max-width:560px;margin:0 auto}
 .l-form h1{text-align:center;font-size:34px;margin:0 0 8px;font-weight:800;letter-spacing:-.5px}
@@ -20,7 +20,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .uf input:focus{border-color:var(--blue)}
 .pw{position:relative}.pw input{padding-right:36px}
 .pw button{position:absolute;right:0;top:4px;background:none;border:0;cursor:pointer;font-size:18px;opacity:.6}
-.rem{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin:14px 0 8px;font-size:13px;color:#555}
+.rem{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin:14px 0 8px;font-size:13px;color:#c2c7d0}
 .rem input{appearance:none;width:22px;height:22px;border:2px solid var(--line);border-radius:7px;margin:0;cursor:pointer}
 .rem input:checked{background:var(--blue) center/70% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10l4 4 8-8' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E");border-color:var(--blue)}
 .lerr{color:#e5484d;font-size:13px;min-height:18px;margin:0;text-align:center}
@@ -30,11 +30,11 @@ button,select,input,textarea{font:inherit;color:inherit}
 .app{display:flex;height:100%}
 .sidebar{width:280px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px}
 .side-top{display:flex;justify-content:flex-end;margin-bottom:10px}
-.round{width:38px;height:38px;border-radius:50%;border:0;background:#e9edf1;cursor:pointer;font-size:18px}
-.round:hover{background:#dde3e9}.round.sm{width:34px;height:34px;font-size:16px}
+.round{width:38px;height:38px;border-radius:50%;border:0;background:#252a33;cursor:pointer;font-size:18px}
+.round:hover{background:#303744}.round.sm{width:34px;height:34px;font-size:16px}
 .pinned{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
 .tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:14px;cursor:pointer;font-size:12px;border:0;background:none}
-.tile:hover{background:#eceff3}.tile.active{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.tile:hover{background:#222630}.tile.active{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .tile .av{width:54px;height:54px}
 .list{flex:1;overflow:auto}
 .row-item{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;cursor:pointer}
