@@ -19,11 +19,6 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
-      - name: Prepare Miku application icon
-        shell: pwsh
-        run: |
-          npm install --no-save sharp
-          node -e "const fs=require('fs'),sharp=require('sharp');(async()=>{fs.mkdirSync('build',{recursive:true});const png=await sharp('public/login-art.png').resize(256,256,{fit:'cover',position:'centre'}).png().toBuffer();await sharp('public/login-art.png').resize(164,314,{fit:'contain',background:'#050607'}).bmp().toFile('build/miku-goodbye.bmp');const header=Buffer.alloc(22);header.writeUInt16LE(0,0);header.writeUInt16LE(1,2);header.writeUInt16LE(1,4);header.writeUInt8(0,6);header.writeUInt8(0,7);header.writeUInt8(0,8);header.writeUInt8(0,9);header.writeUInt16LE(1,10);header.writeUInt16LE(32,12);header.writeUInt32LE(png.length,14);header.writeUInt32LE(22,18);fs.writeFileSync('build/icon.ico',Buffer.concat([header,png]));})().catch(e=>{console.error(e);process.exit(1)});"
       - name: Build and publish Windows installer
         run: npx electron-builder --win --x64 --publish always
         env:
