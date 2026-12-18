@@ -6,7 +6,7 @@
 <section id="login">
   <div class="l-art"><div id="art"></div></div>
   <form class="l-form" id="loginForm" autocomplete="on">
-    <h1>hello baby</h1><p class="sub">Please sign in to continue</p>
+    <h1>hello daddy</h1><p class="sub">Please sign in to continue</p>
     <p class="sub first" id="firstRun" hidden>First time? Pick any username and password. They stay on this computer.</p>
     <label class="uf"><small>USERNAME</small><input id="lUser" placeholder="Enter your username" autocomplete="username"></label>
     <label class="uf"><small>PASSWORD</small><div class="pw"><input id="lPass" type="password" placeholder="Enter your password" autocomplete="current-password"><button type="button" id="eye" title="Show password">◉</button></div></label>
@@ -20,7 +20,7 @@
   </aside>
   <main class="main">
     <header class="top"><button class="menu" id="menu" aria-label="Open workspace">☰</button><div class="top-context"><div class="pill" id="botPill">No AI selected</div><div class="context-caption" id="contextCaption">Choose an AI or group</div></div>
-      <div class="top-right"><div class="model-wrap"><span class="field-caption">MODEL</span><input id="modelSelect" list="modelOptions" placeholder="Search models…" autocomplete="off"><datalist id="modelOptions"></datalist></div>
+      <div class="top-right"><div class="model-wrap"><span class="field-caption">MODEL</span><select id="modelSelect" aria-label="Choose model"></select></div>
       <button class="ghost" id="editBot">Edit AI</button><button class="ghost" id="settingsBtn" title="Settings">⚙</button><button class="ghost key-button" id="keyBtn" title="NVIDIA API key">Key</button></div>
     </header>
     <div class="messages" id="messages"></div>
@@ -40,7 +40,7 @@
 </form></dialog>
 <dialog id="groupDlg" class="small-dialog"><form method="dialog" id="groupForm">
   <div class="dialog-head"><div><span class="eyebrow">TEAM WORKSPACE</span><h3>Create a group</h3></div><button type="button" class="icon-close" id="groupCancel">×</button></div>
-  <p class="dialog-hint">Put related AIs together and let them hand work to each other in one shared conversation.</p>
+  <p class="dialog-hint">Put related AIs together. Each AI keeps a separate chat unless you explicitly hand work over.</p>
   <label class="form-field">Group name<input id="groupName" required maxlength="32" placeholder="e.g. Content team"></label>
   <div class="actions"><span class="spacer"></span><button type="button" class="ghost" id="groupCancelBottom">Cancel</button><button class="primary">Create group</button></div>
 </form></dialog>

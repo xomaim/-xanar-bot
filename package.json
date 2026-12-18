@@ -1,7 +1,7 @@
 {
   "name": "xanar-bot",
   "productName": "Xanardevbuild",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Windows multi-bot AI workspace powered by NVIDIA's API",
   "main": "main.js",
   "author": "xomaim",

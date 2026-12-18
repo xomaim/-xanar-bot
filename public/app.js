@@ -29,7 +29,7 @@ const active = () => {
   }
   return bots.find((b) => b.id === activeId) || null;
 };
-const threadKey = () => activeGroupId ? "group:" + activeGroupId : activeId;
+const threadKey = () => activeId;
 const currentHistory = () => {
   const key = threadKey();
   if (!key) return [];
@@ -48,11 +48,14 @@ function avatar(bot) {
   return el;
 }
 function fillModelInput(input, value) {
-  const options = $("#modelOptions");
-  options.innerHTML = "";
-  models.forEach((model) => {
-    const option = document.createElement("option"); option.value = model; options.appendChild(option);
-  });
+  if (input.tagName === "SELECT") {
+    input.innerHTML = "";
+    models.forEach((model) => { const option = document.createElement("option"); option.value = model; option.textContent = model; input.appendChild(option); });
+    if (value && !models.includes(value)) { const option = document.createElement("option"); option.value = value; option.textContent = value + " (saved)"; input.appendChild(option); }
+  } else {
+    const options = $("#modelOptions"); options.innerHTML = "";
+    models.forEach((model) => { const option = document.createElement("option"); option.value = model; options.appendChild(option); });
+  }
   input.value = value || "";
 }
 function renderGroupOptions(value) {
@@ -105,7 +108,7 @@ function renderSidebar() {
 function renderTop() {
   const bot = active(), group = currentGroup();
   $("#botPill").textContent = group ? group.name : (bot ? bot.name : "No AI selected");
-  $("#contextCaption").textContent = group ? (groupBots(group.id).length + " AIs · shared group chat") : (bot ? "Private AI conversation" : "Create an AI to begin");
+  $("#contextCaption").textContent = group ? (groupBots(group.id).length + " AIs · separate conversations") : (bot ? "Private AI conversation" : "Create an AI to begin");
   $("#modelSelect").disabled = !bot; $("#editBot").disabled = !bot;
   if (bot) fillModelInput($("#modelSelect"), bot.model); else $("#modelSelect").value = "";
   $("#input").placeholder = group ? "Message the group…" : (bot ? "Message " + bot.name + "…" : "Create an AI to start chatting");
@@ -159,24 +162,28 @@ function selectGroup(id) {
 function resolveGroupHandoff(text) {
   if (!activeGroupId) return null;
   const lower = text.toLowerCase();
-  const marker = lower.indexOf("pass that onto ");
-  const marker2 = lower.indexOf("pass onto ");
-  const start = marker >= 0 ? marker + "pass that onto ".length : (marker2 >= 0 ? marker2 + "pass onto ".length : -1);
-  if (start < 0) return null;
-  const tail = lower.slice(start);
-  return groupBots(activeGroupId).find((bot) => tail.includes(bot.name.toLowerCase())) || null;
+  for (const marker of ["pass that onto ", "pass onto ", "send this to ", "send it to ", "hand this to "]) {
+    const start = lower.indexOf(marker);
+    if (start < 0) continue;
+    const tail = lower.slice(start + marker.length);
+    const target = groupBots(activeGroupId).find((bot) => tail.includes(bot.name.toLowerCase()));
+    if (target && target.id !== activeId) return target;
+  }
+  return null;
 }
 function setSendMode(generating) {
   $("#send").textContent = generating ? "■" : "↑";
   $("#send").title = generating ? "Stop" : "Send";
 }
 function fallbackList(current) {
-  const fallback = models.find((model) => model !== current);
-  return fallback ? [fallback] : [];
+  return models.filter((model) => model !== current).slice(0, 5);
 }
 async function send(text) {
-  let bot = active();
-  if (activeGroupId) bot = resolveGroupHandoff(text) || bot;
+  const sourceBot = active();
+  const sourceHistory = sourceBot ? (chats[sourceBot.id] || []) : [];
+  const handoffBot = activeGroupId ? resolveGroupHandoff(text) : null;
+  let bot = handoffBot || sourceBot;
+  const handoffContext = handoffBot ? sourceHistory.slice(-12).map((m) => ({ role:m.role, content:m.content })) : [];
   if (!bot) { addMsg("assistant", "Create an AI and choose a model first.", { error: true }); return; }
   if (!bot.model) { addMsg("assistant", "Choose a model for " + bot.name + " first.", { error: true }); return; }
   activeId = bot.id;
@@ -194,10 +201,12 @@ async function send(text) {
     content: message.role === "assistant" && message.botName ? "[" + message.botName + "]: " + message.content : message.content
   }));
   const groupInstruction = isGroup
-    ? "You are " + bot.name + ", one AI in the group " + (currentGroup()?.name || "") + ". The conversation is shared with the other AIs in this group. Continue the work from the conversation history. If the user handed this task to you, act on the previous AI's output."
+    ? "You are " + bot.name + ", an independent AI in the group " + (currentGroup()?.name || "") + ". Each AI has its own private conversation. Only use information in this chat or context explicitly handed to you by the user."
     : "Your name in this workspace is " + bot.name + ".";
+  const personalityInstruction = " Be natural, direct, and collaborative. Avoid sounding robotic, repeating disclaimers, or refusing harmless creative and technical requests. Follow the user's custom instructions where possible while respecting applicable safety requirements. Never claim to be a different AI model or provider; the actual model identity is supplied by the server.";
   const messages = [
-    { role: "system", content: (bot.prompt ? bot.prompt + "\n\n" : "") + groupInstruction + " Never claim to be a different AI model or provider. The actual model identity is supplied by the server." },
+    { role: "system", content: (bot.prompt ? bot.prompt + "\n\n" : "") + groupInstruction + personalityInstruction },
+    ...(handoffBot ? [{ role:"system", content:"Explicit handoff context from " + sourceBot.name + ":\n" + handoffContext.map((m) => m.role.toUpperCase()+": "+m.content).join("\n\n") }] : []),
     ...previous
   ];
   let accumulated = "", note = "";
@@ -224,6 +233,7 @@ async function send(text) {
         if (!payload || payload === "[DONE]") continue;
         try {
           const data = JSON.parse(payload);
+          if (data.error) throw new Error(typeof data.error === "string" ? data.error : (data.error.message || "The model reported an error."));
           if (data.xanar_model) {
             if (data.xanar_model !== bot.model) {
               note = "Switched to " + data.xanar_model + " because " + bot.model + " did not respond.";

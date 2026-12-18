@@ -30,11 +30,11 @@ function registerControls() {
 function start() {
   apiKey = process.env.NVIDIA_API_KEY || loadKey();
   server = createServer({ getKey: () => apiKey, setKey: (value) => { apiKey = value; saveKey(value); } });
-  server.listen(0, "127.0.0.1", () => {
+  server.listen(32147, "127.0.0.1", () => {
     const port = server.address().port;
     Menu.setApplicationMenu(null);
     win = new BrowserWindow({
-      width: 600, height: 374, minWidth: 600, minHeight: 374, resizable: false,
+      width: 663, height: 379, minWidth: 663, minHeight: 379, resizable: false,
       frame: false, backgroundColor: "#000000", title: "Xanardevbuild",
       icon: path.join(__dirname, "build", "icon.ico"),
       webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true }

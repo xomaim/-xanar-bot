@@ -32,7 +32,7 @@ function createServer({ getKey, setKey }) {
     const model = body.model, fallbacks = Array.isArray(body.fallbacks) ? body.fallbacks : [];
     const messages = Array.isArray(body.messages) ? body.messages : [];
     const effort = ["low","medium","high"].includes(body.effort) ? body.effort : "medium";
-    const candidates = [...new Set([model, ...fallbacks])].filter(Boolean).slice(0, 2);
+    const candidates = [...new Set([model, ...fallbacks])].filter(Boolean).slice(0, 6);
     const tried = [];
     const effortText = {
       low:"Task effort is LOW. Prioritize a quick, concise and useful answer.",
@@ -51,7 +51,7 @@ function createServer({ getKey, setKey }) {
           body:JSON.stringify({ model:candidate, messages:requestMessages, stream:true, temperature:0.7, max_tokens:effort === "low" ? 1024 : (effort === "high" ? 3072 : 2048) })
         });
         if (upstream.status === 401 || upstream.status === 403) { clearTimeout(timer); return json(res, 401, { error:"NVIDIA rejected that API key.", needsKey:true }); }
-        if (!upstream.ok) { clearTimeout(timer); tried.push(candidate + ": " + upstream.status); continue; }
+        if (!upstream.ok) { const detail = await upstream.text().catch(() => ""); clearTimeout(timer); tried.push(candidate + ": " + upstream.status + (detail ? " " + detail.slice(0, 260) : "")); continue; }
         const reader = upstream.body.getReader(), first = await reader.read();
         clearTimeout(timer);
         if (first.done || !first.value?.length) { tried.push(candidate + ": empty response"); continue; }
@@ -66,7 +66,7 @@ function createServer({ getKey, setKey }) {
         tried.push(candidate + ": " + (error.name === "AbortError" ? "first response timed out" : error.message));
       }
     }
-    json(res, 502, { error:"The selected model and its one fallback failed. " + tried.join(" | ") });
+    json(res, 502, { error:"The selected model and available fallbacks failed. " + tried.join(" | ") });
   }
   return http.createServer(async (req, res) => {
     try {

@@ -1,6 +1,7 @@
 !macro customUnWelcomePage
-  !define MUI_UNWELCOMEPAGE_TITLE "Before Miku flies away..."
-  !define MUI_UNWELCOMEPAGE_TEXT "You're about to remove Xanardevbuild from this computer.$\r$\n$\r$\nContinue to uninstall? Miku will say goodbye."
+  !define MUI_UNWELCOMEPAGE_TITLE "Miku says goodbye..."
+  !define MUI_UNWELCOMEPAGE_TEXT "Miku is waving goodbye!$\r$\n$\r$\nThanks for using Xanardevbuild. Select Next to continue uninstalling."
+  !define MUI_UNWELCOMEPAGE_BITMAP "${__FILEDIR__}\\miku-goodbye.bmp"
   !insertmacro MUI_UNPAGE_WELCOME
 !macroend
 
