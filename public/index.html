@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Xanardevbuild</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="windowBar"><div class="window-drag"><span class="window-mark">X</span><span>Xanardevbuild</span></div><div class="window-actions"><button type="button" id="winMin" aria-label="Minimise">−</button><button type="button" id="winMax" aria-label="Maximise">□</button><button type="button" id="winClose" aria-label="Close">×</button></div></div>
+<section id="login">
+  <div class="l-art"><div id="art"></div></div>
+  <form class="l-form" id="loginForm" autocomplete="on">
+    <h1>hello daddy</h1><p class="sub">Please sign in to continue</p>
+    <p class="sub first" id="firstRun" hidden>First time? Pick any username and password. They stay on this computer.</p>
+    <label class="uf"><small>USERNAME</small><input id="lUser" placeholder="Enter your username" autocomplete="username"></label>
+    <label class="uf"><small>PASSWORD</small><div class="pw"><input id="lPass" type="password" placeholder="Enter your password" autocomplete="current-password"><button type="button" id="eye" title="Show password">◉</button></div></label>
+    <p class="lerr" id="lErr"></p><button class="signin">sign in</button>
+  </form>
+</section>
+<div class="app">
+  <aside class="sidebar">
+    <div class="side-top"><span class="side-label">WORKSPACE</span><button class="round" id="newGroup" title="Create group">▦</button><button class="round primary-round" id="newBot" title="Create AI">＋</button></div>
+    <div id="groupList" class="group-list"></div><div class="sidebar-footer">XANAR WORKSPACE</div>
+  </aside>
+  <main class="main">
+    <header class="top"><button class="menu" id="menu" aria-label="Open workspace">☰</button><div class="top-context"><div class="pill" id="botPill">No AI selected</div><div class="context-caption" id="contextCaption">Choose an AI or group</div></div>
+      <div class="top-right"><div class="model-wrap"><span class="field-caption">MODEL</span><select id="modelSelect" aria-label="Choose model"></select></div>
+      <button class="ghost" id="editBot">Edit AI</button><button class="ghost" id="settingsBtn" title="Settings">⚙</button><button class="ghost key-button" id="keyBtn" title="NVIDIA API key">Key</button></div>
+    </header>
+    <div class="messages" id="messages"></div>
+    <form class="composer" id="form"><div class="composer-tools"><label class="effort-label" for="effortSelect">TASK EFFORT</label><select id="effortSelect" title="Choose task effort"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div>
+      <textarea id="input" rows="1" placeholder="Message your AI…"></textarea><button class="send" id="send" title="Send">↑</button></form>
+    <div class="composer-note" id="composerNote">In a group, say “pass that onto [AI name]” to hand work to another AI.</div>
+  </main>
+</div>
+<dialog id="dlg" class="editor-dialog"><form method="dialog" id="botForm">
+  <div class="dialog-head"><div><span class="eyebrow">WORKSPACE</span><h3 id="dlgTitle">Create AI</h3></div><button type="button" class="icon-close" id="cancel">×</button></div>
+  <div class="avatar-editor"><div class="avatar-preview" id="avatarPreview">AI</div><div class="avatar-upload"><label class="upload-button" for="avatarFile">Upload profile picture</label><input id="avatarFile" type="file" accept="image/*"><small>Square images work best. The picture stays on this computer.</small></div></div>
+  <label class="form-field">AI name<input id="fName" required maxlength="28" placeholder="e.g. Editor"></label>
+  <label class="form-field">Model<input id="fModel" list="modelOptions" placeholder="Search available models…" autocomplete="off"></label>
+  <label class="form-field">Group<select id="fGroup"></select></label>
+  <label class="form-field">Instructions<textarea id="fPrompt" rows="5" placeholder="Describe what this AI should focus on…"></textarea></label>
+  <div class="actions"><button type="button" class="danger" id="delBot">Delete AI</button><span class="spacer"></span><button type="button" class="ghost" id="cancelBottom">Cancel</button><button class="primary" id="saveBot">Save AI</button></div>
+</form></dialog>
+<dialog id="groupDlg" class="small-dialog"><form method="dialog" id="groupForm">
+  <div class="dialog-head"><div><span class="eyebrow">TEAM WORKSPACE</span><h3>Create a group</h3></div><button type="button" class="icon-close" id="groupCancel">×</button></div>
+  <p class="dialog-hint">Put related AIs together. Each AI keeps a separate chat unless you explicitly hand work over.</p>
+  <label class="form-field">Group name<input id="groupName" required maxlength="32" placeholder="e.g. Content team"></label>
+  <div class="actions"><span class="spacer"></span><button type="button" class="ghost" id="groupCancelBottom">Cancel</button><button class="primary">Create group</button></div>
+</form></dialog>
+<dialog id="settingsDlg" class="small-dialog"><form method="dialog" id="settingsForm">
+  <div class="dialog-head"><div><span class="eyebrow">PREFERENCES</span><h3>Settings</h3></div><button type="button" class="icon-close" id="settingsClose">×</button></div>
+  <p class="dialog-hint">Choose an image to use behind the workspace. It is saved locally on this computer.</p>
+  <label class="form-field">Custom background<input id="bgFile" type="file" accept="image/*"></label>
+  <div class="actions"><button type="button" class="ghost" id="clearBg">Restore black background</button><span class="spacer"></span><button type="button" class="primary" id="settingsDone">Done</button></div>
+</form></dialog>
+<dialog id="keyDlg" class="small-dialog"><form method="dialog" id="keyForm">
+  <div class="dialog-head"><div><span class="eyebrow">CONNECTION</span><h3>NVIDIA API key</h3></div><button type="button" class="icon-close" id="keyCancel">×</button></div>
+  <p class="dialog-hint">Stored encrypted on this computer and sent only to NVIDIA.</p>
+  <label class="form-field">API key<input id="fKey" type="password" placeholder="nvapi-…" autocomplete="off"></label><p class="hint err" id="keyErr"></p>
+  <div class="actions"><span class="spacer"></span><button type="button" class="ghost" id="keyCancelBottom">Cancel</button><button class="primary">Save key</button></div>
+</form></dialog>
+<script src="app.js"></script>
+</body></html>
