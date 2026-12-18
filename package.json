@@ -1,0 +1,9 @@
+{
+  "name": "xanar-bot",
+  "version": "1.0.0",
+  "description": "Multi-bot AI runner powered by NVIDIA's API, with per-bot names, icons and switchable models",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

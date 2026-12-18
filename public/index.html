@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xanar Bot</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="side-top">
+      <button class="round" id="newBot" title="New bot">＋</button>
+    </div>
+    <div class="pinned" id="pinned"></div>
+    <div class="list" id="list"></div>
+    <div class="side-foot"><div class="me">X</div><span>Xanar</span></div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <button class="menu" id="menu">☰</button>
+      <div class="pill" id="botPill"></div>
+      <div class="top-right">
+        <select id="modelSelect" title="AI model"></select>
+        <button class="ghost" id="editBot">Edit bot</button>
+      </div>
+    </header>
+    <div class="messages" id="messages"></div>
+    <form class="composer" id="form">
+      <button type="button" class="round sm" id="clear" title="Clear chat">⟲</button>
+      <textarea id="input" rows="1" placeholder="Message bot"></textarea>
+      <button class="send" id="send" title="Send">➤</button>
+    </form>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="botForm">
+    <h3 id="dlgTitle">New bot</h3>
+    <div class="icon-preview" id="iconPreview"></div>
+    <label>Name<input id="fName" required maxlength="24" placeholder="Edit Bot"></label>
+    <label>Icon (emoji, or leave blank for a shape)<input id="fEmoji" maxlength="4" placeholder="🎬"></label>
+    <label>Shape &amp; color
+      <div class="row">
+        <div class="shapes" id="shapes"></div>
+        <input type="color" id="fColor" value="#4fc3a1">
+      </div>
+    </label>
+    <label>Model<select id="fModel"></select></label>
+    <label>Personality / system prompt<textarea id="fPrompt" rows="4" placeholder="You are a video editing assistant. Be concise."></textarea></label>
+    <label>Temperature <span id="tVal">0.7</span><input type="range" id="fTemp" min="0" max="1.5" step="0.1" value="0.7"></label>
+    <div class="actions">
+      <button type="button" class="danger" id="delBot">Delete</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" id="cancel">Cancel</button>
+      <button class="primary" id="save">Save</button>
+    </div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
