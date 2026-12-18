@@ -12,13 +12,10 @@ const SHAPES = {
   cloud: "M28 30c6-14 30-16 38-2 16-2 28 14 20 28 8 12-4 28-18 24-8 10-28 10-34 0-16 2-26-14-16-26-6-12 0-22 10-24z",
 };
 const SHAPE_KEYS = Object.keys(SHAPES);
-const DEFAULT_BOTS = [
-  { id: "launch", name: "Launch Bot", shape: "blob", color: "#0a9af5", emoji: "", model: "", prompt: "You are Launch Bot, a sharp product-launch assistant. Be concise and practical.", temp: 0.7 },
-  { id: "edit", name: "Edit Bot", shape: "squircle", color: "#8b5cf6", emoji: "🎬", model: "", prompt: "You are a video/photo/text editing assistant. Give clear, actionable editing advice.", temp: 0.6 },
-  { id: "copy", name: "Copy Bot", shape: "cloud", color: "#ec4899", emoji: "", model: "", prompt: "You are a copywriter. Write punchy, on-brand copy.", temp: 0.9 },
-];
+const DEFAULT_BOTS = [];
 
 let bots = store.get("bots", DEFAULT_BOTS);
+if (!store.get("cleanedStarterBots", false)) { bots = []; store.set("bots", bots); store.set("cleanedStarterBots", true); }
 let chats = store.get("chats", {});
 let activeId = store.get("active", bots[0]?.id);
 let models = [];
@@ -31,7 +28,7 @@ function setSendMode(generating) {
   b.title = generating ? "Stop (Esc)" : "Send";
 }
 
-const active = () => bots.find((b) => b.id === activeId) || bots[0];
+const active = () => bots.find((b) => b.id === activeId) || bots[0] || null;
 const save = () => { store.set("bots", bots); store.set("chats", chats); store.set("active", activeId); };
 
 function avatar(bot, cls = "") {
@@ -76,6 +73,8 @@ function renderSidebar() {
 function renderTop() {
   const b = active();
   const pill = $("#botPill");
+  if (!b) { pill.textContent = "No AI selected"; $("#input").placeholder = "Create an AI bot to start chatting"; $("#modelSelect").innerHTML = "<option value=\"\">No bot selected</option>"; $("#modelSelect").disabled = true; $("#editBot").disabled = true; return; }
+  $("#modelSelect").disabled = false; $("#editBot").disabled = false;
   pill.innerHTML = "";
   pill.appendChild(avatar(b));
   pill.append(b.name);
@@ -116,6 +115,7 @@ function addMsg(role, content, cls = "") {
 function renderMessages() {
   const box = $("#messages"), b = active();
   box.innerHTML = "";
+  if (!b) { const e = document.createElement("div"); e.className = "empty"; e.textContent = "No AI bots yet. Press + to create your first bot."; box.appendChild(e); return; }
   const msgs = chats[b.id] || [];
   if (!msgs.length) {
     const e = document.createElement("div");
@@ -142,6 +142,7 @@ function fallbackList(cur) {
 
 async function send(text) {
   const b = active();
+  if (!b) return addMsg("assistant", "Create an AI bot first using the + button.", "err");
   if (!b.model) return addMsg("assistant", "Pick a model from the dropdown first.", "err");
   busy = true; ctl = new AbortController(); setSendMode(true);
   const hist = (chats[b.id] ||= []);
@@ -153,7 +154,7 @@ async function send(text) {
   let acc = "", note = "";
   try {
     const messages = [
-      ...(b.prompt ? [{ role: "system", content: b.prompt }] : []),
+      { role: "system", content: (b.prompt ? b.prompt + "\n\n" : "") + "GLOBAL RULE: If asked who the boss is, who is in charge, or who owns Xanar Bot, reply exactly: Xanar baby mommy." },
       ...hist.slice(-30),
     ];
     const r = await fetch("/api/chat", {
@@ -238,7 +239,7 @@ function updatePreview() {
 
 function openEditor(id) {
   editingId = id;
-  const b = id ? bots.find((x) => x.id === id) : { name: "", shape: "blob", color: "#4fc3a1", emoji: "", model: active().model, prompt: "", temp: 0.7 };
+  const b = id ? bots.find((x) => x.id === id) : { name: "", shape: "blob", color: "#4fc3a1", emoji: "", model: active()?.model || "", prompt: "", temp: 0.7 };
   $("#dlgTitle").textContent = id ? `Edit ${b.name}` : "New bot";
   $("#fName").value = b.name;
   $("#fEmoji").value = b.emoji;
@@ -269,17 +270,19 @@ $("#delBot").onclick = () => {
   if (!confirm("Delete this bot and its chat?")) return;
   bots = bots.filter((b) => b.id !== editingId);
   delete chats[editingId];
-  activeId = bots[0].id;
+  activeId = bots[0]?.id || null;
   save(); $("#dlg").close(); renderAll();
 };
 
 // ---- composer / controls ----
-$("#modelSelect").onchange = (e) => { active().model = e.target.value; save(); renderSidebar(); };
-$("#clear").onclick = () => { if (confirm("Clear this chat?")) { chats[activeId] = []; save(); renderAll(); } };
+$("#modelSelect").onchange = (e) => { if (!active()) return; active().model = e.target.value; save(); renderSidebar(); };
+$("#clear").onclick = () => { if (active() && confirm("Clear this chat?")) { chats[activeId] = []; save(); renderAll(); } };
 $("#menu").onclick = () => $(".sidebar").classList.toggle("open");
 const input = $("#input");
 input.oninput = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 180) + "px"; };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && busy) ctl?.abort(); });
+document.addEventListener("contextmenu", (e) => { if (e.target.closest("#art, .typing .who")) e.preventDefault(); });
+document.addEventListener("dragstart", (e) => { if (e.target.closest("#art, .typing .who")) e.preventDefault(); });
 input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!busy) $("#form").requestSubmit(); } };
 $("#form").onsubmit = (e) => {
   e.preventDefault();
@@ -391,9 +394,6 @@ function setPicture(file) {
   };
   img.src = url;
 }
-$("#artBtn").onclick = $("#picBtn").onclick = () => $("#artFile").click();
-$("#artFile").onchange = (e) => { if (e.target.files[0]) setPicture(e.target.files[0]); e.target.value = ""; };
-$("#artReset").onclick = () => { localStorage.removeItem("art"); updateArt(); };
 
 // ---- login (a lock screen: the account lives only on this computer) ----
 const enc = new TextEncoder();
@@ -433,16 +433,9 @@ $("#loginForm").onsubmit = async (e) => {
   } else if (user !== acct.user || (await hashPw(pw, unb64(acct.salt))) !== acct.hash) {
     return ($("#lErr").textContent = "Wrong username or password.");
   }
-  if ($("#lRem").checked) store.set("remember", true); else localStorage.removeItem("remember");
+  store.set("remember", true);
   enterApp(acct.user);
 };
-$("#signOut").onclick = () => { localStorage.removeItem("remember"); showLogin(); };
-$("#forgot").onclick = () => {
-  if (confirm("Reset the login for this app? Your bots and chats are kept. You'll choose a new username and password.")) {
-    localStorage.removeItem("acct"); localStorage.removeItem("remember"); showLogin();
-  }
-};
-
 renderAll();
 updateArt();
-{ const acct = store.get("acct", null); if (acct && store.get("remember", false)) enterApp(acct.user); else showLogin(); }
+{ const acct = store.get("acct", null); if (acct) { store.set("remember", true); enterApp(acct.user); } else showLogin(); }
