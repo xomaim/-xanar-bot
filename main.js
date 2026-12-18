@@ -29,7 +29,7 @@ function start() {
     Menu.setApplicationMenu(null);
     win = new BrowserWindow({
       width: 1180, height: 760, minWidth: 720, minHeight: 480,
-      backgroundColor: "#1f1f1f", title: "Xanar Bot", autoHideMenuBar: true,
+      backgroundColor: "#ffffff", title: "Xanar Bot", autoHideMenuBar: true,
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     win.loadURL(`http://127.0.0.1:${port}/`);

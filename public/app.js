@@ -13,7 +13,7 @@ const SHAPES = {
 };
 const SHAPE_KEYS = Object.keys(SHAPES);
 const DEFAULT_BOTS = [
-  { id: "launch", name: "Launch Bot", shape: "blob", color: "#4fc3a1", emoji: "", model: "", prompt: "You are Launch Bot, a sharp product-launch assistant. Be concise and practical.", temp: 0.7 },
+  { id: "launch", name: "Launch Bot", shape: "blob", color: "#0a9af5", emoji: "", model: "", prompt: "You are Launch Bot, a sharp product-launch assistant. Be concise and practical.", temp: 0.7 },
   { id: "edit", name: "Edit Bot", shape: "squircle", color: "#8b5cf6", emoji: "🎬", model: "", prompt: "You are a video/photo/text editing assistant. Give clear, actionable editing advice.", temp: 0.6 },
   { id: "copy", name: "Copy Bot", shape: "cloud", color: "#ec4899", emoji: "", model: "", prompt: "You are a copywriter. Write punchy, on-brand copy.", temp: 0.9 },
 ];
@@ -148,7 +148,8 @@ async function send(text) {
   hist.push({ role: "user", content: text });
   if (hist.length === 1) $("#messages").innerHTML = "";
   addMsg("user", text);
-  const out = addMsg("assistant", "…");
+  const out = addMsg("assistant", "");
+  out.replaceChildren(typingEl());
   let acc = "", note = "";
   try {
     const messages = [
@@ -188,7 +189,7 @@ async function send(text) {
           }
           const d = j.choices?.[0]?.delta;
           if (d?.content) { acc += d.content; out.innerHTML = fmt(acc); $("#messages").scrollTop = 1e9; }
-          else if (d?.reasoning_content && !acc) out.textContent = "thinking…";
+          else if (d?.reasoning_content && !acc) { const l = out.querySelector(".tlabel"); if (l) l.textContent = "thinking"; }
         } catch {}
       }
     }
@@ -326,5 +327,114 @@ async function loadModels() {
     else addMsg("assistant", "Couldn't load models: " + e.message, "err");
   }
 }
+// ---- original mascot (drawn here; no one else's artwork) ----
+function mascot(vb = "0 0 400 500") {
+  return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">
+  <path d="M60 500C60 385 120 342 200 342s140 43 140 158z" fill="#5eead4"/>
+  <path d="M170 345l-8 70M230 345l8 70" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <rect x="180" y="300" width="40" height="55" rx="14" fill="#ffd9c2"/>
+  <ellipse cx="200" cy="215" rx="108" ry="118" fill="#ff7a9c"/>
+  <ellipse cx="200" cy="232" rx="80" ry="88" fill="#ffe2cf"/>
+  <path d="M112 215c-14 70 2 110 24 118l6-100z" fill="#ff7a9c"/><path d="M288 215c14 70-2 110-24 118l-6-100z" fill="#ff7a9c"/>
+  <path d="M118 205C130 130 270 130 282 205c-32-34-52-44-82-30-30-14-50-4-82 30z" fill="#ff7a9c"/>
+  <ellipse cx="165" cy="242" rx="11" ry="15" fill="#2b2140"/><ellipse cx="235" cy="242" rx="11" ry="15" fill="#2b2140"/>
+  <circle cx="169" cy="236" r="4" fill="#fff"/><circle cx="239" cy="236" r="4" fill="#fff"/>
+  <ellipse cx="140" cy="274" rx="15" ry="9" fill="#ff9db4" opacity=".6"/><ellipse cx="260" cy="274" rx="15" ry="9" fill="#ff9db4" opacity=".6"/>
+  <path d="M184 282q16 16 32 0" fill="none" stroke="#c2566b" stroke-width="4" stroke-linecap="round"/>
+  <path d="M108 222C106 112 294 112 292 222" fill="none" stroke="#2b2140" stroke-width="12" stroke-linecap="round"/>
+  <rect x="90" y="204" width="32" height="64" rx="15" fill="#2b2140"/><rect x="278" y="204" width="32" height="64" rx="15" fill="#2b2140"/>
+  </svg>`;
+}
+const getArt = () => store.get("art", null);
+function artNode(tall) {
+  const a = getArt();
+  if (a) { const i = document.createElement("img"); i.src = a; i.alt = ""; return i; }
+  const d = document.createElement("div");
+  d.style.display = "contents";
+  d.innerHTML = tall ? mascot() : mascot("70 90 260 270");
+  return d.firstElementChild;
+}
+function updateArt() { $("#art").replaceChildren(artNode(true)); }
+
+// typing animation shown while the bot is working
+function typingEl() {
+  const d = document.createElement("div");
+  d.className = "typing";
+  const keys = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 9; c++)
+    keys.push(`<rect class="key" x="${12 + c * 18 + r * 4}" y="${42 + r * 9}" width="14" height="7" rx="2" style="animation-delay:${((r * 9 + c) * 0.37) % 0.9}s"/>`);
+  d.innerHTML = `<div class="who"></div>
+    <svg class="kb" viewBox="0 0 200 76"><rect class="base" x="4" y="36" width="192" height="36" rx="8"/>${keys.join("")}
+      <rect class="hand l" x="48" y="24" width="30" height="16" rx="8"/><rect class="hand r" x="120" y="24" width="30" height="16" rx="8"/></svg>
+    <div class="tl"><span class="tlabel">working</span><i></i><i></i><i></i></div>`;
+  d.querySelector(".who").appendChild(artNode(false));
+  return d;
+}
+function setPicture(file) {
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => {
+    const k = Math.min(1, 900 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    try { store.set("art", c.toDataURL(file.type === "image/png" ? "image/png" : "image/jpeg", 0.88)); updateArt(); }
+    catch { alert("That picture is too big to save. Try a smaller one."); }
+    URL.revokeObjectURL(url);
+  };
+  img.src = url;
+}
+$("#artBtn").onclick = $("#picBtn").onclick = () => $("#artFile").click();
+$("#artFile").onchange = (e) => { if (e.target.files[0]) setPicture(e.target.files[0]); e.target.value = ""; };
+$("#artReset").onclick = () => { localStorage.removeItem("art"); updateArt(); };
+
+// ---- login (a lock screen: the account lives only on this computer) ----
+const enc = new TextEncoder();
+const b64 = (u) => btoa(String.fromCharCode(...u));
+const unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+async function hashPw(pw, salt) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 150000 }, k, 256)));
+}
+let started = false;
+function enterApp(user) {
+  $("#login").style.display = "none";
+  $("#userName").textContent = user;
+  document.querySelector(".me-av").textContent = (user[0] || "X").toUpperCase();
+  if (!started) { started = true; loadModels(); }
+}
+function showLogin() {
+  const acct = store.get("acct", null);
+  $("#login").style.display = "";
+  $("#firstRun").hidden = !!acct;
+  $("#lUser").value = acct ? acct.user : "";
+  $("#lPass").value = "";
+  $("#lErr").textContent = "";
+  (acct ? $("#lPass") : $("#lUser")).focus();
+}
+$("#eye").onclick = () => { const p = $("#lPass"); p.type = p.type === "password" ? "text" : "password"; };
+$("#loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const user = $("#lUser").value.trim(), pw = $("#lPass").value;
+  if (!user || !pw) return ($("#lErr").textContent = "Enter a username and password.");
+  let acct = store.get("acct", null);
+  if (!acct) {
+    if (pw.length < 4) return ($("#lErr").textContent = "Password must be at least 4 characters.");
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    acct = { user, salt: b64(salt), hash: await hashPw(pw, salt) };
+    store.set("acct", acct);
+  } else if (user !== acct.user || (await hashPw(pw, unb64(acct.salt))) !== acct.hash) {
+    return ($("#lErr").textContent = "Wrong username or password.");
+  }
+  if ($("#lRem").checked) store.set("remember", true); else localStorage.removeItem("remember");
+  enterApp(acct.user);
+};
+$("#signOut").onclick = () => { localStorage.removeItem("remember"); showLogin(); };
+$("#forgot").onclick = () => {
+  if (confirm("Reset the login for this app? Your bots and chats are kept. You'll choose a new username and password.")) {
+    localStorage.removeItem("acct"); localStorage.removeItem("remember"); showLogin();
+  }
+};
+
 renderAll();
-loadModels();
+updateArt();
+{ const acct = store.get("acct", null); if (acct && store.get("remember", false)) enterApp(acct.user); else showLogin(); }
