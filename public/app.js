@@ -152,6 +152,7 @@ async function send(text) {
     if (!r.ok) {
       const j = await r.json().catch(() => ({}));
       if (j.needsKey) openKey(j.error);
+      if (r.status === 404 || r.status === 400) throw new Error("This model can't chat on your account. Pick a different one from the dropdown (the first ones listed are the safest). " + (j.error || ""));
       throw new Error(j.error || r.statusText);
     }
     const reader = r.body.getReader(), dec = new TextDecoder();
@@ -281,10 +282,15 @@ async function loadModels() {
     const r = await fetch("/api/models");
     const j = await r.json();
     if (!r.ok) { const e = new Error(j.error); e.needsKey = j.needsKey; throw e; }
-    models = j.models;
-    // give any bot without a model a sensible default
-    const pref = models.find((x) => /llama-3\.3-70b/.test(x)) || models.find((x) => /llama/.test(x)) || models[0];
-    bots.forEach((b) => { if (!b.model || !models.includes(b.model)) b.model = pref; });
+    // Put well-known chat models first so the picker starts with ones that work.
+    const GOOD = ["meta/llama-3.3-70b-instruct","meta/llama-3.1-70b-instruct","nvidia/llama-3.1-nemotron-70b-instruct","meta/llama-3.1-8b-instruct","mistralai/mistral-large-2-instruct","qwen/qwen2.5-72b-instruct","deepseek-ai/deepseek-r1","google/gemma-2-27b-it"];
+    const rank = (m) => { const i = GOOD.indexOf(m); return i < 0 ? 99 : i; };
+    models = [...j.models].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    const pref = models[0];
+    // v2: reset models saved by the first version (it could pick non-chat models)
+    const reset = store.get("modelsV", 1) < 2;
+    bots.forEach((b) => { if (reset || !b.model || !models.includes(b.model)) b.model = pref; });
+    store.set("modelsV", 2);
     save(); renderAll();
   } catch (e) {
     renderAll();

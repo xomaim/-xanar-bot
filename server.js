@@ -33,7 +33,7 @@ function createServer({ getKey, setKey }) {
     if (r.status === 401 || r.status === 403) return json(res, 401, { error: "NVIDIA rejected that API key.", needsKey: true });
     if (!r.ok) return json(res, r.status, { error: `NVIDIA API: ${r.status} ${await r.text()}` });
     const body = await r.json();
-    const skip = /embed|rerank|reward|guard|parse|retriev|clip|nvclip|vila|paligemma|neva|kosmos|fuyu|deplot|riva|audio|tts|asr/i;
+    const skip = /embed|rerank|reward|guard|parse|retriev|clip|nvclip|vila|paligemma|neva|kosmos|fuyu|deplot|riva|audio|tts|asr|starcoder|codegemma|codellama|-base\b|_base\b|safety|translate|nemoretriever|molmim|diffusion|bge-|arctic-embed|calibration|usdcode/i;
     const models = (body.data || []).map((m) => m.id).filter((id) => !skip.test(id)).sort((a, b) => a.localeCompare(b));
     modelCache = { at: Date.now(), key: KEY, data: { models } };
     json(res, 200, modelCache.data);

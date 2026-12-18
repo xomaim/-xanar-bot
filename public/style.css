@@ -23,14 +23,14 @@ button,select,input,textarea{font:inherit;color:inherit}
 .av .eyes{position:relative;z-index:1;display:flex;gap:22%;margin-top:-6%}
 .av .eyes i{width:9%;min-width:4px;height:22%;min-height:8px;background:#1a1a1a;border-radius:99px;display:block;transform:rotate(8deg)}
 .side-foot{display:flex;align-items:center;gap:10px;padding:10px 6px 0;color:var(--text)}
-.me{width:30px;height:30px;border-radius:50%;background:#333;display:grid;place-items:center;font-size:12px}
+.me-av{width:30px;height:30px;border-radius:50%;background:#333;display:grid;place-items:center;font-size:12px}
 .main{flex:1;display:flex;flex-direction:column;min-width:0}
-.top{display:flex;align-items:center;justify-content:center;padding:12px 16px;position:relative}
-.pill{display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:#232323}
+.top{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.pill{flex:none;display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:#232323}
 .pill .av{width:22px;height:22px;font-size:13px}
-.top-right{position:absolute;right:16px;display:flex;gap:8px}
-.menu{display:none;position:absolute;left:12px;background:none;border:0;font-size:20px;cursor:pointer}
-select{background:#262626;border:1px solid var(--line);border-radius:10px;padding:7px 10px;max-width:260px}
+.top-right{margin-left:auto;display:flex;gap:8px;min-width:0}
+.menu{display:none;background:none;border:0;font-size:20px;cursor:pointer}
+select{background:#262626;border:1px solid var(--line);border-radius:10px;padding:7px 10px;max-width:260px;min-width:0}
 .ghost{background:none;border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer}
 .ghost:hover{background:#262626}
 .messages{flex:1;overflow:auto;padding:12px 7vw;display:flex;flex-direction:column;gap:10px}
@@ -67,6 +67,5 @@ input[type=color]{width:42px;height:42px;border:0;background:none;padding:0}
 .danger{background:none;border:1px solid #6b2a2a;color:#ff8d8d;border-radius:10px;padding:8px 12px;cursor:pointer}
 @media(max-width:760px){
  .sidebar{position:fixed;z-index:5;inset:0 auto 0 0;transform:translateX(-100%);transition:.2s}
- .sidebar.open{transform:none}.menu{display:block}.top-right{position:static;margin-left:auto}
- .top{justify-content:flex-start;padding-left:48px}.msg{max-width:90%}.messages{padding:12px 14px}.composer{margin:8px 10px 12px}
+ .sidebar.open{transform:none}.menu{display:block}.msg{max-width:90%}.messages{padding:12px 14px}.composer{margin:8px 10px 12px}
 }
