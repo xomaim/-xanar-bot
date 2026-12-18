@@ -39,19 +39,41 @@ function createServer({ getKey, setKey }) {
     json(res, 200, modelCache.data);
   }
 
+  // Try the requested model, then each fallback, until one actually starts answering.
   async function chat(req, res) {
     const KEY = getKey();
     if (!KEY) return noKey(res);
-    const { model, messages, temperature, max_tokens } = JSON.parse(await readBody(req));
-    const upstream = await fetch(`${BASE}/chat/completions`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ model, messages, stream: true, temperature: temperature ?? 0.7, max_tokens: max_tokens ?? 2048 }),
-    });
-    if (!upstream.ok) return json(res, upstream.status, { error: `NVIDIA API: ${upstream.status} ${await upstream.text()}` });
-    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
-    try { for await (const chunk of upstream.body) res.write(chunk); } catch {}
-    res.end();
+    const { model, fallbacks = [], messages, temperature, max_tokens } = JSON.parse(await readBody(req));
+    const candidates = [...new Set([model, ...fallbacks])].filter(Boolean).slice(0, 6);
+    const tried = [];
+    for (const m of candidates) {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 30000); // give up if no first byte in 30s
+      try {
+        const up = await fetch(`${BASE}/chat/completions`, {
+          method: "POST",
+          signal: ac.signal,
+          headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json", Accept: "text/event-stream" },
+          body: JSON.stringify({ model: m, messages, stream: true, temperature: temperature ?? 0.7, max_tokens: max_tokens ?? 2048 }),
+        });
+        if (up.status === 401 || up.status === 403) { clearTimeout(timer); return json(res, 401, { error: "NVIDIA rejected that API key.", needsKey: true }); }
+        if (!up.ok) { clearTimeout(timer); tried.push(`${m}: ${up.status}`); continue; } // 404 / 429 / 5xx -> next model
+        const reader = up.body.getReader();
+        const first = await reader.read(); // wait for first chunk
+        clearTimeout(timer);
+        if (first.done || !first.value?.length) { tried.push(`${m}: empty`); continue; }
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+        res.write(`data: ${JSON.stringify({ xanar_model: m, tried })}\n\n`);
+        res.write(first.value);
+        res.on("close", () => ac.abort());
+        try { for (;;) { const { done, value } = await reader.read(); if (done) break; res.write(value); } } catch {}
+        return res.end();
+      } catch (e) {
+        clearTimeout(timer);
+        tried.push(`${m}: ${e.name === "AbortError" ? "timeout" : e.message}`);
+      }
+    }
+    json(res, 502, { error: "Every model failed. " + tried.join(" | ") });
   }
 
   return http.createServer(async (req, res) => {

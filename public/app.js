@@ -129,6 +129,11 @@ function select(id) {
 }
 function renderAll() { renderSidebar(); renderTop(); renderMessages(); }
 
+// Models to try if the chosen one fails: known-good chat models first.
+function fallbackList(cur) {
+  return models.filter((m) => m !== cur).slice(0, 5);
+}
+
 async function send(text) {
   const b = active();
   if (!b.model) return addMsg("assistant", "Pick a model from the dropdown first.", "err");
@@ -138,7 +143,7 @@ async function send(text) {
   if (hist.length === 1) $("#messages").innerHTML = "";
   addMsg("user", text);
   const out = addMsg("assistant", "…");
-  let acc = "";
+  let acc = "", note = "";
   try {
     const messages = [
       ...(b.prompt ? [{ role: "system", content: b.prompt }] : []),
@@ -147,7 +152,7 @@ async function send(text) {
     const r = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: b.model, messages, temperature: b.temp }),
+      body: JSON.stringify({ model: b.model, fallbacks: fallbackList(b.model), messages, temperature: b.temp }),
     });
     if (!r.ok) {
       const j = await r.json().catch(() => ({}));
@@ -167,13 +172,23 @@ async function send(text) {
         const p = l.slice(5).trim();
         if (!p || p === "[DONE]") continue;
         try {
-          const delta = JSON.parse(p).choices?.[0]?.delta?.content;
-          if (delta) { acc += delta; out.innerHTML = fmt(acc); $("#messages").scrollTop = 1e9; }
+          const j = JSON.parse(p);
+          if (j.xanar_model) {
+            if (j.xanar_model !== b.model) { // auto-switched: keep the one that works
+              note = `Switched ${b.name} to ${j.xanar_model} (${b.model} failed)`;
+              b.model = j.xanar_model; save(); renderTop();
+            }
+            continue;
+          }
+          const d = j.choices?.[0]?.delta;
+          if (d?.content) { acc += d.content; out.innerHTML = fmt(acc); $("#messages").scrollTop = 1e9; }
+          else if (d?.reasoning_content && !acc) out.textContent = "thinking…";
         } catch {}
       }
     }
     if (!acc) throw new Error("Empty response from model");
     hist.push({ role: "assistant", content: acc });
+    if (note) { const n = document.createElement("div"); n.className = "hint"; n.textContent = note; out.after(n); }
   } catch (e) {
     out.classList.add("err");
     out.textContent = "Error: " + e.message;
