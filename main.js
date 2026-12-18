@@ -29,7 +29,8 @@ function start() {
     Menu.setApplicationMenu(null);
     win = new BrowserWindow({
       width: 1180, height: 760, minWidth: 720, minHeight: 480,
-      backgroundColor: "#0b0c0f", title: "Xanar Bot", autoHideMenuBar: true,
+      backgroundColor: "#0b0c0f", title: "Xanardevbuild",
+      icon: path.join(__dirname, "build", "icon.ico"), autoHideMenuBar: true,
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     win.loadURL(`http://127.0.0.1:${port}/`);
