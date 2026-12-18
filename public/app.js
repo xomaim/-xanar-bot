@@ -24,6 +24,12 @@ let activeId = store.get("active", bots[0]?.id);
 let models = [];
 let editingId = null; // null = new bot
 let busy = false;
+let ctl = null;
+function setSendMode(generating) {
+  const b = $("#send");
+  b.textContent = generating ? "■" : "➤";
+  b.title = generating ? "Stop (Esc)" : "Send";
+}
 
 const active = () => bots.find((b) => b.id === activeId) || bots[0];
 const save = () => { store.set("bots", bots); store.set("chats", chats); store.set("active", activeId); };
@@ -137,7 +143,7 @@ function fallbackList(cur) {
 async function send(text) {
   const b = active();
   if (!b.model) return addMsg("assistant", "Pick a model from the dropdown first.", "err");
-  busy = true; $("#send").disabled = true;
+  busy = true; ctl = new AbortController(); setSendMode(true);
   const hist = (chats[b.id] ||= []);
   hist.push({ role: "user", content: text });
   if (hist.length === 1) $("#messages").innerHTML = "";
@@ -150,7 +156,7 @@ async function send(text) {
       ...hist.slice(-30),
     ];
     const r = await fetch("/api/chat", {
-      method: "POST",
+      method: "POST", signal: ctl.signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model: b.model, fallbacks: fallbackList(b.model), messages, temperature: b.temp }),
     });
@@ -190,11 +196,16 @@ async function send(text) {
     hist.push({ role: "assistant", content: acc });
     if (note) { const n = document.createElement("div"); n.className = "hint"; n.textContent = note; out.after(n); }
   } catch (e) {
-    out.classList.add("err");
-    out.textContent = "Error: " + e.message;
-    if (!acc) hist.pop(); // drop the unanswered user turn so retry is clean
+    if (e.name === "AbortError") { // stopped by the user: keep what was written so far
+      if (acc) { hist.push({ role: "assistant", content: acc }); out.innerHTML = fmt(acc); }
+      else { hist.pop(); out.classList.add("err"); out.textContent = "Stopped."; }
+    } else {
+      out.classList.add("err");
+      out.textContent = "Error: " + e.message;
+      if (!acc) hist.pop(); // drop the unanswered user turn so retry is clean
+    }
   }
-  busy = false; $("#send").disabled = false;
+  busy = false; ctl = null; setSendMode(false);
   save(); renderSidebar();
 }
 
@@ -267,11 +278,13 @@ $("#clear").onclick = () => { if (confirm("Clear this chat?")) { chats[activeId]
 $("#menu").onclick = () => $(".sidebar").classList.toggle("open");
 const input = $("#input");
 input.oninput = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 180) + "px"; };
-input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#form").requestSubmit(); } };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && busy) ctl?.abort(); });
+input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!busy) $("#form").requestSubmit(); } };
 $("#form").onsubmit = (e) => {
   e.preventDefault();
+  if (busy) return ctl?.abort(); // button is a stop button while generating
   const t = input.value.trim();
-  if (!t || busy) return;
+  if (!t) return;
   input.value = ""; input.style.height = "auto";
   send(t);
 };

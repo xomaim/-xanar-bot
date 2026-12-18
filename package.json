@@ -1,7 +1,7 @@
 {
   "name": "xanar-bot",
   "productName": "Xanar Bot",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Multi-bot AI runner powered by NVIDIA's API, with per-bot names, icons and switchable models",
   "main": "main.js",
   "author": "xomaim",
