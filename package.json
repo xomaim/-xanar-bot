@@ -18,7 +18,7 @@
   "build": {
     "appId": "com.xanar.bot",
     "productName": "Xanardevbuild",
-    "files": ["main.js", "server.js", "public/**/*", "package.json"],
+    "files": ["main.js", "server.js", "public/**/*", "build/**/*", "package.json"],
     "directories": { "output": "dist" },
     "win": { "icon": "build/icon.ico", "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Xanardevbuild-Setup-${version}.${ext}" },
     "nsis": { "oneClick": true, "perMachine": false },
