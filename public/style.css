@@ -6,10 +6,10 @@ button,select,input,textarea{font:inherit;color:inherit}
 
 /* ---------- login ---------- */
 #login{position:fixed;inset:0;z-index:50;background:#fff;display:flex}
-.l-art{flex:0 0 46%;display:flex;flex-direction:column;justify-content:flex-end;position:relative;overflow:hidden;background:linear-gradient(180deg,#fff 40%,#eaf6ff)}
-#art{flex:1;display:flex;align-items:flex-end;justify-content:center;min-height:0}
-#art svg{height:96%;width:auto;max-width:100%}
-#art img{max-height:100%;max-width:100%;object-fit:contain;object-position:bottom}
+.l-art{flex:0 0 auto;max-width:48vw;display:flex;flex-direction:column;justify-content:flex-end;position:relative;overflow:hidden;background:#fff}
+#art{flex:1;display:flex;align-items:flex-end;justify-content:flex-start;min-height:0}
+#art svg{height:100vh;width:auto;max-width:48vw}
+#art img{display:block;height:100vh;width:auto;max-width:48vw;object-fit:contain;object-position:left bottom}
 .art-actions{position:absolute;left:10px;top:8px;display:flex;gap:4px;opacity:.55}.art-actions:hover{opacity:1}
 .l-form{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 6vw;max-width:560px;margin:0 auto}
 .l-form h1{text-align:center;font-size:34px;margin:0 0 8px;font-weight:800;letter-spacing:-.5px}
