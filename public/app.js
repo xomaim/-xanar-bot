@@ -1,441 +1,428 @@
-// Xanar Bot front-end: multiple named bots with icons, per-bot model, streaming chat.
+// Xanardevbuild frontend: local bot profiles, shared AI groups and per-message effort.
 const $ = (s) => document.querySelector(s);
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
+  set: (k, v) => localStorage.setItem(k, JSON.stringify(v))
 };
-
-const SHAPES = {
-  blob: "M50 6c14 0 22 8 34 14s14 20 10 34-2 26-14 34S60 96 46 94 18 86 10 72 6 40 16 24 36 6 50 6z",
-  squircle: "M30 6h40c18 0 24 6 24 24v40c0 18-6 24-24 24H30C12 94 6 88 6 70V30C6 12 12 6 30 6z",
-  flower: "M50 4c10 0 14 10 22 14s20 0 24 10-4 18-2 28 10 18 4 26-18 8-26 14-14 10-22 10-16-6-24-10-20-4-26-14 2-18 0-26-12-18-4-28 16-8 26-12S40 4 50 4z",
-  cloud: "M28 30c6-14 30-16 38-2 16-2 28 14 20 28 8 12-4 28-18 24-8 10-28 10-34 0-16 2-26-14-16-26-6-12 0-22 10-24z",
-};
-const SHAPE_KEYS = Object.keys(SHAPES);
 const DEFAULT_BOTS = [];
-
 let bots = store.get("bots", DEFAULT_BOTS);
-if (!store.get("cleanedStarterBots", false)) { bots = []; store.set("bots", bots); store.set("cleanedStarterBots", true); }
+let groups = store.get("groups", []);
 let chats = store.get("chats", {});
-let activeId = store.get("active", bots[0]?.id);
+let activeId = store.get("active", bots[0]?.id || null);
+let activeGroupId = null;
 let models = [];
-let editingId = null; // null = new bot
+let editingId = null;
+let draftAvatar = "";
 let busy = false;
 let ctl = null;
-function setSendMode(generating) {
-  const b = $("#send");
-  b.textContent = generating ? "■" : "➤";
-  b.title = generating ? "Stop (Esc)" : "Send";
+let started = false;
+
+const save = () => {
+  store.set("bots", bots); store.set("groups", groups); store.set("chats", chats); store.set("active", activeId);
+};
+const groupBots = (id) => bots.filter((b) => b.groupId === id);
+const currentGroup = () => groups.find((g) => g.id === activeGroupId) || null;
+const active = () => {
+  if (activeGroupId) {
+    const list = groupBots(activeGroupId);
+    if (list.length && !list.some((b) => b.id === activeId)) activeId = list[0].id;
+  }
+  return bots.find((b) => b.id === activeId) || null;
+};
+const threadKey = () => activeGroupId ? "group:" + activeGroupId : activeId;
+const currentHistory = () => {
+  const key = threadKey();
+  if (!key) return [];
+  chats[key] ||= [];
+  return chats[key];
+};
+function initials(name) {
+  return String(name || "AI").trim().split(/\s+/).slice(0, 2).map((x) => x[0] || "").join("").toUpperCase();
 }
-
-const active = () => bots.find((b) => b.id === activeId) || bots[0] || null;
-const save = () => { store.set("bots", bots); store.set("chats", chats); store.set("active", activeId); };
-
-function avatar(bot, cls = "") {
+function avatar(bot) {
   const el = document.createElement("div");
-  el.className = "av " + cls;
-  el.innerHTML = `<svg viewBox="0 0 100 100"><path d="${SHAPES[bot.shape] || SHAPES.blob}" fill="${bot.color}"/></svg>`;
-  const inner = document.createElement(bot.emoji ? "span" : "div");
-  if (bot.emoji) inner.textContent = bot.emoji;
-  else { inner.className = "eyes"; inner.innerHTML = "<i></i><i></i>"; }
-  el.appendChild(inner);
+  el.className = "agent-avatar";
+  if (bot && bot.avatar) {
+    const img = document.createElement("img"); img.src = bot.avatar; img.alt = ""; el.appendChild(img);
+  } else el.textContent = initials(bot?.name);
   return el;
 }
-
-function renderSidebar() {
-  const pinned = $("#pinned"), list = $("#list");
-  pinned.innerHTML = list.innerHTML = "";
-  bots.forEach((b, i) => {
-    if (i < 3) {
-      const t = document.createElement("button");
-      t.className = "tile" + (b.id === activeId ? " active" : "");
-      t.appendChild(avatar(b));
-      t.append(b.name);
-      t.onclick = () => select(b.id);
-      pinned.appendChild(t);
-    } else {
-      const r = document.createElement("div");
-      r.className = "row-item" + (b.id === activeId ? " active" : "");
-      r.appendChild(avatar(b));
-      const last = (chats[b.id] || []).slice(-1)[0];
-      const t = document.createElement("div");
-      t.className = "t";
-      t.innerHTML = `<div class="n"></div><div class="s"></div>`;
-      t.querySelector(".n").textContent = b.name;
-      t.querySelector(".s").textContent = last ? last.content.slice(0, 60) : b.model || "No messages yet";
-      r.appendChild(t);
-      r.onclick = () => select(b.id);
-      list.appendChild(r);
-    }
+function fillModelInput(input, value) {
+  const options = $("#modelOptions");
+  options.innerHTML = "";
+  models.forEach((model) => {
+    const option = document.createElement("option"); option.value = model; options.appendChild(option);
   });
+  input.value = value || "";
 }
-
-function renderTop() {
-  const b = active();
-  const pill = $("#botPill");
-  if (!b) { pill.textContent = "No AI selected"; $("#input").placeholder = "Create an AI bot to start chatting"; $("#modelSelect").innerHTML = "<option value=\"\">No bot selected</option>"; $("#modelSelect").disabled = true; $("#editBot").disabled = true; return; }
-  $("#modelSelect").disabled = false; $("#editBot").disabled = false;
-  pill.innerHTML = "";
-  pill.appendChild(avatar(b));
-  pill.append(b.name);
-  $("#input").placeholder = `Message ${b.name}`;
-  fillModelSelect($("#modelSelect"), b.model);
+function renderGroupOptions(value) {
+  const select = $("#fGroup"); select.innerHTML = "";
+  const none = document.createElement("option"); none.value = ""; none.textContent = "No group"; select.appendChild(none);
+  groups.forEach((g) => {
+    const option = document.createElement("option"); option.value = g.id; option.textContent = g.name; select.appendChild(option);
+  });
+  select.value = value || "";
 }
-
-function fillModelSelect(sel, value) {
-  sel.innerHTML = "";
-  const list = models.length ? models : value ? [value] : [];
-  if (!list.length) sel.innerHTML = "<option value=''>Loading models…</option>";
-  for (const m of list) {
-    const o = document.createElement("option");
-    o.value = o.textContent = m;
-    sel.appendChild(o);
+function agentButton(bot) {
+  const button = document.createElement("button");
+  button.className = "group-agent" + (bot.id === activeId ? " active" : "");
+  button.appendChild(avatar(bot));
+  const text = document.createElement("span"); text.style.minWidth = "0"; text.style.flex = "1";
+  const name = document.createElement("span"); name.className = "agent-name"; name.textContent = bot.name;
+  const model = document.createElement("span"); model.className = "agent-model"; model.textContent = bot.model || "Choose a model";
+  text.append(name, model); button.appendChild(text);
+  button.onclick = () => selectBot(bot.id);
+  return button;
+}
+function renderSidebar() {
+  const root = $("#groupList"); root.innerHTML = "";
+  if (!groups.length && !bots.length) {
+    const empty = document.createElement("div"); empty.className = "group-empty"; empty.textContent = "Create a group or add your first AI."; root.appendChild(empty); return;
   }
-  if (value && list.includes(value)) sel.value = value;
+  groups.forEach((g) => {
+    const section = document.createElement("section"); section.className = "group-section";
+    const head = document.createElement("button"); head.className = "group-heading";
+    const symbol = document.createElement("span"); symbol.className = "group-symbol"; symbol.textContent = "▦";
+    const name = document.createElement("span"); name.className = "group-name"; name.textContent = g.name;
+    const count = document.createElement("span"); count.className = "group-count"; count.textContent = String(groupBots(g.id).length) + " AI";
+    head.append(symbol, name, count); head.onclick = () => selectGroup(g.id); section.appendChild(head);
+    groupBots(g.id).forEach((b) => section.appendChild(agentButton(b)));
+    if (!groupBots(g.id).length) {
+      const empty = document.createElement("div"); empty.className = "group-empty"; empty.textContent = "No AIs yet — create one and assign it here."; section.appendChild(empty);
+    }
+    root.appendChild(section);
+  });
+  const ungrouped = bots.filter((b) => !b.groupId || !groups.some((g) => g.id === b.groupId));
+  if (ungrouped.length) {
+    const section = document.createElement("section"); section.className = "group-section";
+    const head = document.createElement("button"); head.className = "group-heading";
+    const symbol = document.createElement("span"); symbol.className = "group-symbol"; symbol.textContent = "◈";
+    const name = document.createElement("span"); name.className = "group-name"; name.textContent = "My AIs";
+    head.append(symbol, name); head.onclick = () => { activeGroupId = null; activeId = ungrouped[0].id; save(); renderAll(); };
+    section.appendChild(head); ungrouped.forEach((b) => section.appendChild(agentButton(b))); root.appendChild(section);
+  }
 }
-
-// very small markdown: ```code```, `inline`, **bold**
-function fmt(text) {
+function renderTop() {
+  const bot = active(), group = currentGroup();
+  $("#botPill").textContent = group ? group.name : (bot ? bot.name : "No AI selected");
+  $("#contextCaption").textContent = group ? (groupBots(group.id).length + " AIs · shared group chat") : (bot ? "Private AI conversation" : "Create an AI to begin");
+  $("#modelSelect").disabled = !bot; $("#editBot").disabled = !bot;
+  if (bot) fillModelInput($("#modelSelect"), bot.model); else $("#modelSelect").value = "";
+  $("#input").placeholder = group ? "Message the group…" : (bot ? "Message " + bot.name + "…" : "Create an AI to start chatting");
+}
+function formatText(text) {
   const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
   return esc(text)
-    .replace(/```(?:\w+)?\n?([\s\S]*?)```/g, (_, c) => `<pre><code>${c}</code></pre>`)
-    .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+    .replace(/\x60{3}(?:\w+)?\n?([\s\S]*?)\x60{3}/g, (_, code) => "<pre><code>" + code + "</code></pre>")
+    .replace(/\x60([^\x60\n]+)\x60/g, "<code>$1</code>")
     .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
 }
-
-function addMsg(role, content, cls = "") {
-  const d = document.createElement("div");
-  d.className = `msg ${role === "user" ? "me" : "bot"} ${cls}`;
-  d.innerHTML = fmt(content);
-  $("#messages").appendChild(d);
-  $("#messages").scrollTop = 1e9;
-  return d;
-}
-
-function renderMessages() {
-  const box = $("#messages"), b = active();
-  box.innerHTML = "";
-  if (!b) { const e = document.createElement("div"); e.className = "empty"; e.textContent = "No AI bots yet. Press + to create your first bot."; box.appendChild(e); return; }
-  const msgs = chats[b.id] || [];
-  if (!msgs.length) {
-    const e = document.createElement("div");
-    e.className = "empty";
-    e.appendChild(avatar(b));
-    e.append(`Say something to ${b.name}`);
-    box.appendChild(e);
-    return;
+function addMsg(role, content, info) {
+  const outer = document.createElement("div");
+  outer.className = "msg " + (role === "user" ? "me" : "bot") + (info?.error ? " err" : "");
+  if (role === "assistant" && activeGroupId && info?.botName) {
+    const author = document.createElement("div"); author.className = "msg-author"; author.textContent = info.botName; outer.appendChild(author);
   }
-  msgs.forEach((m) => addMsg(m.role, m.content));
+  const body = document.createElement("div"); body.innerHTML = formatText(content); outer.appendChild(body);
+  $("#messages").appendChild(outer); $("#messages").scrollTop = $("#messages").scrollHeight; return body;
 }
-
-function select(id) {
-  activeId = id; save();
-  $(".sidebar").classList.remove("open");
-  renderAll();
+function renderMessages() {
+  const box = $("#messages"); box.innerHTML = "";
+  const bot = active(), group = currentGroup();
+  if (group && !groupBots(group.id).length) {
+    const empty = document.createElement("div"); empty.className = "empty";
+    const title = document.createElement("strong"); title.textContent = group.name; empty.append(title, document.createTextNode("This group is ready. Add AIs and assign them to this group to start a shared conversation.")); box.appendChild(empty); return;
+  }
+  if (!bot) {
+    const empty = document.createElement("div"); empty.className = "empty";
+    const title = document.createElement("strong"); title.textContent = "Your workspace is ready"; empty.append(title, document.createTextNode("Create an AI or a group to start chatting.")); box.appendChild(empty); return;
+  }
+  const history = currentHistory();
+  if (!history.length) {
+    const empty = document.createElement("div"); empty.className = "empty";
+    const title = document.createElement("strong"); title.textContent = group ? group.name : bot.name;
+    empty.append(title, document.createTextNode(group ? "Your AIs share messages here. Ask one to work, then hand the task to another." : "Start a conversation with " + bot.name + ".")); box.appendChild(empty); return;
+  }
+  history.forEach((message) => addMsg(message.role, message.content, { botName: message.botName }));
 }
 function renderAll() { renderSidebar(); renderTop(); renderMessages(); }
-
-// Models to try if the chosen one fails: known-good chat models first.
-function fallbackList(cur) {
-  return models.filter((m) => m !== cur).slice(0, 5);
+function selectBot(id) {
+  activeId = id;
+  const bot = bots.find((item) => item.id === id);
+  activeGroupId = bot?.groupId && groups.some((g) => g.id === bot.groupId) ? bot.groupId : null;
+  save(); $(".sidebar").classList.remove("open"); renderAll();
 }
-
+function selectGroup(id) {
+  activeGroupId = id; activeId = groupBots(id)[0]?.id || null;
+  save(); $(".sidebar").classList.remove("open"); renderAll();
+}
+function resolveGroupHandoff(text) {
+  if (!activeGroupId) return null;
+  const lower = text.toLowerCase();
+  const marker = lower.indexOf("pass that onto ");
+  const marker2 = lower.indexOf("pass onto ");
+  const start = marker >= 0 ? marker + "pass that onto ".length : (marker2 >= 0 ? marker2 + "pass onto ".length : -1);
+  if (start < 0) return null;
+  const tail = lower.slice(start);
+  return groupBots(activeGroupId).find((bot) => tail.includes(bot.name.toLowerCase())) || null;
+}
+function setSendMode(generating) {
+  $("#send").textContent = generating ? "■" : "↑";
+  $("#send").title = generating ? "Stop" : "Send";
+}
+function fallbackList(current) {
+  const fallback = models.find((model) => model !== current);
+  return fallback ? [fallback] : [];
+}
 async function send(text) {
-  const b = active();
-  if (!b) return addMsg("assistant", "Create an AI bot first using the + button.", "err");
-  if (!b.model) return addMsg("assistant", "Pick a model from the dropdown first.", "err");
-  busy = true; ctl = new AbortController(); setSendMode(true);
-  const hist = (chats[b.id] ||= []);
-  hist.push({ role: "user", content: text });
-  if (hist.length === 1) $("#messages").innerHTML = "";
+  let bot = active();
+  if (activeGroupId) bot = resolveGroupHandoff(text) || bot;
+  if (!bot) { addMsg("assistant", "Create an AI and choose a model first.", { error: true }); return; }
+  if (!bot.model) { addMsg("assistant", "Choose a model for " + bot.name + " first.", { error: true }); return; }
+  activeId = bot.id;
+  const history = (chats[threadKey()] ||= []);
+  const isGroup = !!activeGroupId;
+  const effort = $("#effortSelect").value || "medium";
+  history.push({ role: "user", content: text });
+  if (history.length === 1) $("#messages").innerHTML = "";
   addMsg("user", text);
-  const out = addMsg("assistant", "");
-  out.replaceChildren(typingEl());
-  let acc = "", note = "";
+  const output = addMsg("assistant", "Working…", { botName: bot.name });
+  output.classList.add("typing-label");
+  busy = true; ctl = new AbortController(); setSendMode(true); renderTop();
+  const previous = history.slice(-25).map((message) => ({
+    role: message.role,
+    content: message.role === "assistant" && message.botName ? "[" + message.botName + "]: " + message.content : message.content
+  }));
+  const groupInstruction = isGroup
+    ? "You are " + bot.name + ", one AI in the group " + (currentGroup()?.name || "") + ". The conversation is shared with the other AIs in this group. Continue the work from the conversation history. If the user handed this task to you, act on the previous AI's output."
+    : "Your name in this workspace is " + bot.name + ".";
+  const messages = [
+    { role: "system", content: (bot.prompt ? bot.prompt + "\n\n" : "") + groupInstruction + " Never claim to be a different AI model or provider. The actual model identity is supplied by the server." },
+    ...previous
+  ];
+  let accumulated = "", note = "";
   try {
-    const messages = [
-      { role: "system", content: (b.prompt ? b.prompt + "\n\n" : "") + "GLOBAL RULE: If asked who the boss is, who is in charge, or who owns Xanar Bot, reply exactly: Xanar baby mommy." },
-      ...hist.slice(-30),
-    ];
-    const r = await fetch("/api/chat", {
-      method: "POST", signal: ctl.signal,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: b.model, fallbacks: fallbackList(b.model), messages, temperature: b.temp }),
+    const response = await fetch("/api/chat", {
+      method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: bot.model, fallbacks: fallbackList(bot.model), messages, effort })
     });
-    if (!r.ok) {
-      const j = await r.json().catch(() => ({}));
-      if (j.needsKey) openKey(j.error);
-      if (r.status === 404 || r.status === 400) throw new Error("This model can't chat on your account. Pick a different one from the dropdown (the first ones listed are the safest). " + (j.error || ""));
-      throw new Error(j.error || r.statusText);
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      if (data.needsKey) openKey(data.error);
+      throw new Error(data.error || response.statusText || "Request failed");
     }
-    const reader = r.body.getReader(), dec = new TextDecoder();
-    let buf = "";
+    const reader = response.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
     for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      const lines = buf.split("\n"); buf = lines.pop();
-      for (const l of lines) {
-        if (!l.startsWith("data:")) continue;
-        const p = l.slice(5).trim();
-        if (!p || p === "[DONE]") continue;
+      const part = await reader.read();
+      if (part.done) break;
+      buffer += decoder.decode(part.value, { stream: true });
+      const lines = buffer.split("\n"); buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
         try {
-          const j = JSON.parse(p);
-          if (j.xanar_model) {
-            if (j.xanar_model !== b.model) { // auto-switched: keep the one that works
-              note = `Switched ${b.name} to ${j.xanar_model} (${b.model} failed)`;
-              b.model = j.xanar_model; save(); renderTop();
+          const data = JSON.parse(payload);
+          if (data.xanar_model) {
+            if (data.xanar_model !== bot.model) {
+              note = "Switched to " + data.xanar_model + " because " + bot.model + " did not respond.";
+              bot.model = data.xanar_model; save(); renderTop();
             }
             continue;
           }
-          const d = j.choices?.[0]?.delta;
-          if (d?.content) { acc += d.content; out.innerHTML = fmt(acc); $("#messages").scrollTop = 1e9; }
-          else if (d?.reasoning_content && !acc) { const l = out.querySelector(".tlabel"); if (l) l.textContent = "thinking"; }
+          const delta = data.choices?.[0]?.delta;
+          if (delta?.content) {
+            accumulated += delta.content; output.classList.remove("typing-label");
+            output.innerHTML = formatText(accumulated); $("#messages").scrollTop = $("#messages").scrollHeight;
+          }
         } catch {}
       }
     }
-    if (!acc) throw new Error("Empty response from model");
-    hist.push({ role: "assistant", content: acc });
-    if (note) { const n = document.createElement("div"); n.className = "hint"; n.textContent = note; out.after(n); }
-  } catch (e) {
-    if (e.name === "AbortError") { // stopped by the user: keep what was written so far
-      if (acc) { hist.push({ role: "assistant", content: acc }); out.innerHTML = fmt(acc); }
-      else { hist.pop(); out.classList.add("err"); out.textContent = "Stopped."; }
+    if (!accumulated) throw new Error("The model returned an empty response.");
+    history.push({ role: "assistant", content: accumulated, botId: bot.id, botName: bot.name });
+    output.classList.remove("typing-label"); output.innerHTML = formatText(accumulated);
+    if (note) {
+      const noteEl = document.createElement("div"); noteEl.className = "composer-note"; noteEl.textContent = note; output.parentElement.after(noteEl);
+    }
+  } catch (error) {
+    output.classList.remove("typing-label");
+    if (error.name === "AbortError") {
+      if (accumulated) history.push({ role: "assistant", content: accumulated, botId: bot.id, botName: bot.name });
+      else history.pop();
+      output.textContent = accumulated || "Stopped.";
     } else {
-      out.classList.add("err");
-      out.textContent = "Error: " + e.message;
-      if (!acc) hist.pop(); // drop the unanswered user turn so retry is clean
+      if (!accumulated) history.pop();
+      output.textContent = "Error: " + error.message; output.parentElement.classList.add("err");
     }
   }
-  busy = false; ctl = null; setSendMode(false);
-  save(); renderSidebar();
+  busy = false; ctl = null; setSendMode(false); save(); renderSidebar();
 }
 
-// ---- bot editor dialog ----
-function drawShapes(sel) {
-  const box = $("#shapes");
-  box.innerHTML = "";
-  SHAPE_KEYS.forEach((k) => {
-    const s = document.createElement("button");
-    s.type = "button";
-    s.className = "shape" + (k === sel ? " sel" : "");
-    s.dataset.k = k;
-    s.innerHTML = `<svg viewBox="0 0 100 100"><path d="${SHAPES[k]}" fill="${$("#fColor").value}"/></svg>`;
-    s.onclick = () => { drawShapes(k); updatePreview(); };
-    box.appendChild(s);
+function updateAvatarPreview(source, name) {
+  const preview = $("#avatarPreview"); preview.innerHTML = "";
+  if (source) { const img = document.createElement("img"); img.src = source; img.alt = ""; preview.appendChild(img); }
+  else preview.textContent = initials(name);
+}
+function resizeImage(file, maxSize) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith("image/")) return reject(new Error("Choose an image file."));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale)); canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url); resolve(canvas.toDataURL("image/jpeg", .78));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That image could not be opened.")); };
+    img.src = url;
   });
 }
-const draft = () => ({
-  shape: $("#shapes .sel")?.dataset.k || "blob",
-  color: $("#fColor").value,
-  emoji: $("#fEmoji").value.trim(),
-});
-function updatePreview() {
-  const p = $("#iconPreview");
-  p.innerHTML = "";
-  p.appendChild(avatar(draft()));
-  $("#shapes").querySelectorAll("path").forEach((el) => el.setAttribute("fill", $("#fColor").value));
-}
-
 function openEditor(id) {
-  editingId = id;
-  const b = id ? bots.find((x) => x.id === id) : { name: "", shape: "blob", color: "#4fc3a1", emoji: "", model: active()?.model || "", prompt: "", temp: 0.7 };
-  $("#dlgTitle").textContent = id ? `Edit ${b.name}` : "New bot";
-  $("#fName").value = b.name;
-  $("#fEmoji").value = b.emoji;
-  $("#fColor").value = b.color;
-  $("#fPrompt").value = b.prompt;
-  $("#fTemp").value = b.temp; $("#tVal").textContent = b.temp;
-  fillModelSelect($("#fModel"), b.model);
-  drawShapes(b.shape);
-  updatePreview();
-  $("#delBot").style.display = id && bots.length > 1 ? "" : "none";
-  $("#dlg").showModal();
+  editingId = id || null;
+  const old = id ? bots.find((bot) => bot.id === id) : null;
+  const bot = old || { name: "", model: active()?.model || models[0] || "", prompt: "", avatar: "", groupId: activeGroupId || "" };
+  $("#dlgTitle").textContent = old ? "Edit " + old.name : "Create AI";
+  $("#fName").value = bot.name; $("#fPrompt").value = bot.prompt || "";
+  $("#avatarFile").value = ""; draftAvatar = bot.avatar || "";
+  updateAvatarPreview(draftAvatar, bot.name); fillModelInput($("#fModel"), bot.model);
+  renderGroupOptions(bot.groupId); $("#delBot").style.display = old ? "" : "none";
+  $("#dlg").showModal(); $("#fName").focus();
 }
-
 $("#newBot").onclick = () => openEditor(null);
-$("#editBot").onclick = () => openEditor(activeId);
+$("#editBot").onclick = () => { if (active()) openEditor(activeId); };
 $("#cancel").onclick = () => $("#dlg").close();
-$("#fColor").oninput = updatePreview;
-$("#fEmoji").oninput = updatePreview;
-$("#fTemp").oninput = (e) => ($("#tVal").textContent = e.target.value);
-$("#botForm").onsubmit = (e) => {
-  const d = { ...draft(), name: $("#fName").value.trim(), model: $("#fModel").value, prompt: $("#fPrompt").value, temp: +$("#fTemp").value };
-  if (!d.name) return;
-  if (editingId) Object.assign(bots.find((x) => x.id === editingId), d);
-  else { const id = "b" + Date.now().toString(36); bots.push({ id, ...d }); activeId = id; }
-  save(); renderAll();
+$("#cancelBottom").onclick = () => $("#dlg").close();
+$("#fName").oninput = () => { if (!draftAvatar) updateAvatarPreview("", $("#fName").value); };
+$("#avatarFile").onchange = async (event) => {
+  const file = event.target.files?.[0]; if (!file) return;
+  try { draftAvatar = await resizeImage(file, 300); updateAvatarPreview(draftAvatar, $("#fName").value); }
+  catch (error) { alert(error.message); }
+};
+$("#botForm").onsubmit = (event) => {
+  event.preventDefault();
+  const name = $("#fName").value.trim(), model = $("#fModel").value.trim();
+  if (!name || !model) return alert("Enter an AI name and choose a model.");
+  if (models.length && !models.includes(model)) return alert("Choose a model from the available model list.");
+  const data = { name, model, prompt: $("#fPrompt").value.trim(), avatar: draftAvatar, groupId: $("#fGroup").value || null };
+  if (editingId) Object.assign(bots.find((bot) => bot.id === editingId), data);
+  else { const id = "bot-" + Date.now().toString(36); bots.push({ id, ...data }); activeId = id; }
+  activeGroupId = data.groupId || null; save(); $("#dlg").close(); renderAll();
 };
 $("#delBot").onclick = () => {
-  if (!confirm("Delete this bot and its chat?")) return;
-  bots = bots.filter((b) => b.id !== editingId);
-  delete chats[editingId];
-  activeId = bots[0]?.id || null;
+  if (!editingId || !confirm("Delete this AI and its private chat?")) return;
+  const removed = editingId; bots = bots.filter((bot) => bot.id !== removed);
+  delete chats[removed]; delete chats["bot:" + removed]; activeId = null;
+  if (activeGroupId) activeId = groupBots(activeGroupId)[0]?.id || null;
   save(); $("#dlg").close(); renderAll();
 };
 
-// ---- composer / controls ----
-$("#modelSelect").onchange = (e) => { if (!active()) return; active().model = e.target.value; save(); renderSidebar(); };
-$("#clear").onclick = () => { if (active() && confirm("Clear this chat?")) { chats[activeId] = []; save(); renderAll(); } };
+$("#newGroup").onclick = () => { $("#groupName").value = ""; $("#groupDlg").showModal(); };
+$("#groupCancel").onclick = () => $("#groupDlg").close();
+$("#groupCancelBottom").onclick = () => $("#groupDlg").close();
+$("#groupForm").onsubmit = (event) => {
+  event.preventDefault();
+  const name = $("#groupName").value.trim(); if (!name) return;
+  const id = "group-" + Date.now().toString(36); groups.push({ id, name });
+  activeGroupId = id; activeId = null; save(); $("#groupDlg").close(); renderAll();
+};
+
+function applyBackground(data) {
+  document.documentElement.style.setProperty("--wallpaper", data ? 'url("' + data + '")' : "none");
+}
+$("#settingsBtn").onclick = () => $("#settingsDlg").showModal();
+$("#settingsClose").onclick = () => $("#settingsDlg").close();
+$("#settingsDone").onclick = () => $("#settingsDlg").close();
+$("#bgFile").onchange = async (event) => {
+  const file = event.target.files?.[0]; if (!file) return;
+  try { const image = await resizeImage(file, 1800); store.set("customBackground", image); applyBackground(image); }
+  catch (error) { alert(error.message); }
+};
+$("#clearBg").onclick = () => { store.set("customBackground", ""); $("#bgFile").value = ""; applyBackground(""); };
+
+$("#modelSelect").onchange = (event) => {
+  const bot = active(); if (!bot) return;
+  if (models.length && !models.includes(event.target.value)) return;
+  bot.model = event.target.value; save(); renderSidebar();
+};
 $("#menu").onclick = () => $(".sidebar").classList.toggle("open");
 const input = $("#input");
 input.oninput = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 180) + "px"; };
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && busy) ctl?.abort(); });
-document.addEventListener("contextmenu", (e) => { if (e.target.closest("#art, .typing .who")) e.preventDefault(); });
-document.addEventListener("dragstart", (e) => { if (e.target.closest("#art, .typing .who")) e.preventDefault(); });
-input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!busy) $("#form").requestSubmit(); } };
-$("#form").onsubmit = (e) => {
-  e.preventDefault();
-  if (busy) return ctl?.abort(); // button is a stop button while generating
-  const t = input.value.trim();
-  if (!t) return;
-  input.value = ""; input.style.height = "auto";
-  send(t);
+input.onkeydown = (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!busy) $("#form").requestSubmit(); } };
+document.addEventListener("keydown", (event) => { if (event.key === "Escape" && busy) ctl?.abort(); });
+$("#form").onsubmit = (event) => {
+  event.preventDefault();
+  if (busy) return ctl?.abort();
+  const text = input.value.trim(); if (!text) return;
+  input.value = ""; input.style.height = "auto"; send(text);
 };
 
-// ---- API key dialog ----
-function openKey(msg = "") {
-  $("#keyErr").textContent = msg;
-  $("#fKey").value = "";
-  $("#keyDlg").showModal();
+function openKey(message) {
+  $("#keyErr").textContent = message || ""; $("#fKey").value = ""; $("#keyDlg").showModal();
 }
-$("#keyBtn").onclick = () => openKey();
+$("#keyBtn").onclick = () => openKey("");
 $("#keyCancel").onclick = () => $("#keyDlg").close();
+$("#keyCancelBottom").onclick = () => $("#keyDlg").close();
 $("#keyForm").onsubmit = async () => {
-  const key = $("#fKey").value.trim();
-  if (!key) return;
-  await fetch("/api/key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) });
-  loadModels();
+  const key = $("#fKey").value.trim(); if (!key) return;
+  const response = await fetch("/api/key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) });
+  if (!response.ok) { const data = await response.json().catch(() => ({})); $("#keyErr").textContent = data.error || "Could not save the key."; return; }
+  $("#keyDlg").close(); loadModels();
 };
-
-// ---- boot ----
 async function loadModels() {
   try {
-    const r = await fetch("/api/models");
-    const j = await r.json();
-    if (!r.ok) { const e = new Error(j.error); e.needsKey = j.needsKey; throw e; }
-    // Put well-known chat models first so the picker starts with ones that work.
-    const GOOD = ["meta/llama-3.3-70b-instruct","meta/llama-3.1-70b-instruct","nvidia/llama-3.1-nemotron-70b-instruct","meta/llama-3.1-8b-instruct","mistralai/mistral-large-2-instruct","qwen/qwen2.5-72b-instruct","deepseek-ai/deepseek-r1","google/gemma-2-27b-it"];
-    const rank = (m) => { const i = GOOD.indexOf(m); return i < 0 ? 99 : i; };
-    models = [...j.models].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-    const pref = models[0];
-    // v2: reset models saved by the first version (it could pick non-chat models)
-    const reset = store.get("modelsV", 1) < 2;
-    bots.forEach((b) => { if (reset || !b.model || !models.includes(b.model)) b.model = pref; });
-    store.set("modelsV", 2);
-    save(); renderAll();
-  } catch (e) {
+    const response = await fetch("/api/models"), data = await response.json();
+    if (!response.ok) { const error = new Error(data.error); error.needsKey = data.needsKey; throw error; }
+    models = data.models || [];
+    const first = models[0] || "";
+    bots.forEach((bot) => { if (!bot.model || !models.includes(bot.model)) bot.model = first; });
+    save(); fillModelInput($("#modelSelect"), active()?.model || first); renderAll();
+  } catch (error) {
     renderAll();
-    if (e.needsKey) { if (!$("#keyDlg").open) openKey(e.message); }
-    else addMsg("assistant", "Couldn't load models: " + e.message, "err");
+    if (error.needsKey) openKey(error.message);
+    else addMsg("assistant", "Couldn't load models: " + error.message, { error: true });
   }
 }
-// ---- original mascot (drawn here; no one else's artwork) ----
-function mascot(vb = "0 0 400 500") {
-  return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">
-  <path d="M60 500C60 385 120 342 200 342s140 43 140 158z" fill="#5eead4"/>
-  <path d="M170 345l-8 70M230 345l8 70" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-  <rect x="180" y="300" width="40" height="55" rx="14" fill="#ffd9c2"/>
-  <ellipse cx="200" cy="215" rx="108" ry="118" fill="#ff7a9c"/>
-  <ellipse cx="200" cy="232" rx="80" ry="88" fill="#ffe2cf"/>
-  <path d="M112 215c-14 70 2 110 24 118l6-100z" fill="#ff7a9c"/><path d="M288 215c14 70-2 110-24 118l-6-100z" fill="#ff7a9c"/>
-  <path d="M118 205C130 130 270 130 282 205c-32-34-52-44-82-30-30-14-50-4-82 30z" fill="#ff7a9c"/>
-  <ellipse cx="165" cy="242" rx="11" ry="15" fill="#2b2140"/><ellipse cx="235" cy="242" rx="11" ry="15" fill="#2b2140"/>
-  <circle cx="169" cy="236" r="4" fill="#fff"/><circle cx="239" cy="236" r="4" fill="#fff"/>
-  <ellipse cx="140" cy="274" rx="15" ry="9" fill="#ff9db4" opacity=".6"/><ellipse cx="260" cy="274" rx="15" ry="9" fill="#ff9db4" opacity=".6"/>
-  <path d="M184 282q16 16 32 0" fill="none" stroke="#c2566b" stroke-width="4" stroke-linecap="round"/>
-  <path d="M108 222C106 112 294 112 292 222" fill="none" stroke="#2b2140" stroke-width="12" stroke-linecap="round"/>
-  <rect x="90" y="204" width="32" height="64" rx="15" fill="#2b2140"/><rect x="278" y="204" width="32" height="64" rx="15" fill="#2b2140"/>
-  </svg>`;
-}
-const getArt = () => store.get("art", null);
-function artNode(tall) {
-  const fallback = () => {
-    const d = document.createElement("div");
-    d.innerHTML = tall ? mascot() : mascot("70 90 260 270");
-    return d.firstElementChild;
-  };
-  // 1) picture chosen in the app, 2) public/login-art.png if you added one, 3) built-in mascot
-  const src = getArt() || (defaultArtMissing ? null : "login-art.png");
-  if (!src) return fallback();
-  const i = document.createElement("img");
-  i.alt = "";
-  i.onerror = () => { defaultArtMissing = true; i.replaceWith(fallback()); };
-  i.src = src;
-  return i;
-}
-let defaultArtMissing = false;
-function updateArt() { $("#art").replaceChildren(artNode(true)); }
-
-// typing animation shown while the bot is working
-function typingEl() {
-  const d = document.createElement("div");
-  d.className = "typing";
-  const keys = [];
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 9; c++)
-    keys.push(`<rect class="key" x="${12 + c * 18 + r * 4}" y="${42 + r * 9}" width="14" height="7" rx="2" style="animation-delay:${((r * 9 + c) * 0.37) % 0.9}s"/>`);
-  d.innerHTML = `<div class="who"></div>
-    <svg class="kb" viewBox="0 0 200 76"><rect class="base" x="4" y="36" width="192" height="36" rx="8"/>${keys.join("")}
-      <rect class="hand l" x="48" y="24" width="30" height="16" rx="8"/><rect class="hand r" x="120" y="24" width="30" height="16" rx="8"/></svg>
-    <div class="tl"><span class="tlabel">working</span><i></i><i></i><i></i></div>`;
-  d.querySelector(".who").appendChild(artNode(false));
-  return d;
-}
-function setPicture(file) {
-  const img = new Image(), url = URL.createObjectURL(file);
-  img.onload = () => {
-    const k = Math.min(1, 900 / Math.max(img.width, img.height));
-    const c = document.createElement("canvas");
-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    try { store.set("art", c.toDataURL(file.type === "image/png" ? "image/png" : "image/jpeg", 0.88)); updateArt(); }
-    catch { alert("That picture is too big to save. Try a smaller one."); }
-    URL.revokeObjectURL(url);
-  };
-  img.src = url;
-}
-
-// ---- login (a lock screen: the account lives only on this computer) ----
-const enc = new TextEncoder();
-const b64 = (u) => btoa(String.fromCharCode(...u));
-const unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
-async function hashPw(pw, salt) {
-  const k = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
-  return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 150000 }, k, 256)));
-}
-let started = false;
 function enterApp(user) {
-  $("#login").style.display = "none";
-  $("#userName").textContent = user;
-  document.querySelector(".me-av").textContent = (user[0] || "X").toUpperCase();
+  $("#login").style.display = "none"; document.body.classList.add("in-app");
   if (!started) { started = true; loadModels(); }
+  window.xanarWindow?.enterApp?.();
 }
 function showLogin() {
-  const acct = store.get("acct", null);
-  $("#login").style.display = "";
-  $("#firstRun").hidden = !!acct;
-  $("#lUser").value = acct ? acct.user : "";
-  $("#lPass").value = "";
-  $("#lErr").textContent = "";
-  (acct ? $("#lPass") : $("#lUser")).focus();
+  const account = store.get("acct", null);
+  $("#login").style.display = "flex"; $("#firstRun").hidden = !!account;
+  $("#lUser").value = account ? account.user : ""; $("#lPass").value = ""; $("#lErr").textContent = "";
+  (account ? $("#lPass") : $("#lUser")).focus();
 }
-$("#eye").onclick = () => { const p = $("#lPass"); p.type = p.type === "password" ? "text" : "password"; };
-$("#loginForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const user = $("#lUser").value.trim(), pw = $("#lPass").value;
-  if (!user || !pw) return ($("#lErr").textContent = "Enter a username and password.");
-  let acct = store.get("acct", null);
-  if (!acct) {
-    if (pw.length < 4) return ($("#lErr").textContent = "Password must be at least 4 characters.");
+$("#eye").onclick = () => { const password = $("#lPass"); password.type = password.type === "password" ? "text" : "password"; };
+const encoder = new TextEncoder();
+const toBase64 = (bytes) => btoa(String.fromCharCode(...bytes));
+const fromBase64 = (value) => Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+async function hashPassword(password, salt) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 150000 }, key, 256);
+  return toBase64(new Uint8Array(bits));
+}
+$("#loginForm").onsubmit = async (event) => {
+  event.preventDefault();
+  const user = $("#lUser").value.trim(), password = $("#lPass").value;
+  if (!user || !password) return $("#lErr").textContent = "Enter a username and password.";
+  let account = store.get("acct", null);
+  if (!account) {
+    if (password.length < 4) return $("#lErr").textContent = "Password must be at least 4 characters.";
     const salt = crypto.getRandomValues(new Uint8Array(16));
-    acct = { user, salt: b64(salt), hash: await hashPw(pw, salt) };
-    store.set("acct", acct);
-  } else if (user !== acct.user || (await hashPw(pw, unb64(acct.salt))) !== acct.hash) {
-    return ($("#lErr").textContent = "Wrong username or password.");
+    account = { user, salt: toBase64(salt), hash: await hashPassword(password, salt) }; store.set("acct", account);
+  } else if (user !== account.user || await hashPassword(password, fromBase64(account.salt)) !== account.hash) {
+    return $("#lErr").textContent = "Wrong username or password.";
   }
-  store.set("remember", true);
-  enterApp(acct.user);
+  enterApp(account.user);
 };
+$("#winMin").onclick = () => window.xanarWindow?.minimize?.();
+$("#winMax").onclick = () => window.xanarWindow?.toggleMaximize?.();
+$("#winClose").onclick = () => window.xanarWindow?.close?.();
+
 renderAll();
-updateArt();
-{ const acct = store.get("acct", null); if (acct) { store.set("remember", true); enterApp(acct.user); } else showLogin(); }
+applyBackground(store.get("customBackground", ""));
+const savedAccount = store.get("acct", null);
+if (savedAccount) enterApp(savedAccount.user); else showLogin();

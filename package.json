@@ -1,15 +1,15 @@
 {
   "name": "xanar-bot",
   "productName": "Xanardevbuild",
-  "version": "1.0.7",
-  "description": "Multi-bot AI runner powered by NVIDIA's API, with per-bot names, icons and switchable models",
+  "version": "1.0.8",
+  "description": "Windows multi-bot AI workspace powered by NVIDIA's API",
   "main": "main.js",
   "author": "xomaim",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
     "web": "node server.js",
-    "dist": "electron-builder"
+    "dist": "electron-builder --win --x64"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -18,11 +18,37 @@
   "build": {
     "appId": "com.xanar.bot",
     "productName": "Xanardevbuild",
-    "files": ["main.js", "server.js", "public/**/*", "build/**/*", "package.json"],
-    "directories": { "output": "dist" },
-    "win": { "icon": "build/icon.ico", "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Xanardevbuild-Setup-${version}.${ext}" },
-    "nsis": { "oneClick": true, "perMachine": false },
-    "mac": { "target": "dmg", "category": "public.app-category.productivity", "artifactName": "Xanardevbuild-${version}.${ext}" },
-    "linux": { "target": "AppImage", "category": "Utility", "artifactName": "Xanardevbuild-${version}.${ext}" }
+    "files": [
+      "main.js",
+      "preload.js",
+      "server.js",
+      "public/**/*",
+      "build/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Xanardevbuild-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "include": "build/installer.nsh",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    }
   }
 }
