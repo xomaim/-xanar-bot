@@ -16,6 +16,10 @@ let draftAvatar = "";
 let busy = false;
 let ctl = null;
 let started = false;
+let tasks = store.get("tasks", []);
+let activityItems = [];
+let systemInfo = null;
+let shareSystemInfo = store.get("shareSystemInfo", true);
 
 const save = () => {
   store.set("bots", bots); store.set("groups", groups); store.set("chats", chats); store.set("active", activeId);
@@ -148,7 +152,49 @@ function renderMessages() {
   }
   history.forEach((message) => addMsg(message.role, message.content, { botName: message.botName }));
 }
-function renderAll() { renderSidebar(); renderTop(); renderMessages(); }
+function renderWorkPanel() {
+  const current = tasks.find((task) => task.status === "Working") || tasks[0];
+  $("#workStatus").textContent = current?.status || "Idle";
+  $("#currentTask").textContent = current ? current.botName + ": " + current.title : "No active task";
+  $("#activityLog").innerHTML = "";
+  activityItems.slice(-7).forEach((item) => {
+    const row = document.createElement("div"); row.className = "activity-item";
+    const time = document.createElement("span"); time.className = "activity-time"; time.textContent = item.time;
+    const message = document.createElement("span"); message.textContent = item.text;
+    row.append(time, message); $("#activityLog").appendChild(row);
+  });
+  $("#taskBoard").innerHTML = "";
+  tasks.slice(0, 7).forEach((task) => {
+    const row = document.createElement("div"); row.className = "task-card";
+    const title = document.createElement("div"); title.className = "task-title"; title.textContent = task.title;
+    const meta = document.createElement("div"); meta.className = "task-meta"; meta.textContent = task.botName + " · " + task.status;
+    row.append(title, meta); $("#taskBoard").appendChild(row);
+  });
+  $("#pcSummary").textContent = systemInfo
+    ? systemInfo.os + " · " + systemInfo.cpu + " · " + systemInfo.ramTotalGB + " GB RAM · " + systemInfo.gpu
+    : "PC information not loaded";
+}
+function logActivity(message) {
+  activityItems.push({ time: new Date().toLocaleTimeString(), text: message });
+  activityItems = activityItems.slice(-10); renderWorkPanel();
+}
+function createTask(bot, text) {
+  const task = { id: "task-" + Date.now().toString(36), title: text.slice(0, 90), botName: bot.name, model: bot.model, status: "Working", startedAt: Date.now() };
+  tasks.unshift(task); tasks = tasks.slice(0, 12); store.set("tasks", tasks); renderWorkPanel();
+  return task;
+}
+function finishTask(task, status) {
+  if (!task) return;
+  const item = tasks.find((entry) => entry.id === task.id);
+  if (item) { item.status = status; item.finishedAt = Date.now(); store.set("tasks", tasks); }
+  renderWorkPanel();
+}
+async function loadSystemInfo() {
+  try { systemInfo = await window.xanarWindow?.getSystemInfo?.(); }
+  catch { systemInfo = null; }
+  renderWorkPanel();
+}
+function renderAll() { renderSidebar(); renderTop(); renderMessages(); renderWorkPanel(); }
 function selectBot(id) {
   activeId = id;
   const bot = bots.find((item) => item.id === id);
@@ -187,6 +233,8 @@ async function send(text) {
   if (!bot) { addMsg("assistant", "Create an AI and choose a model first.", { error: true }); return; }
   if (!bot.model) { addMsg("assistant", "Choose a model for " + bot.name + " first.", { error: true }); return; }
   activeId = bot.id;
+  const task = createTask(bot, text);
+  logActivity("Started task with " + bot.name + " (" + bot.model + ").");
   const history = (chats[threadKey()] ||= []);
   const isGroup = !!activeGroupId;
   const effort = $("#effortSelect").value || "medium";
@@ -203,13 +251,26 @@ async function send(text) {
   const groupInstruction = isGroup
     ? "You are " + bot.name + ", an independent AI in the group " + (currentGroup()?.name || "") + ". Each AI has its own private conversation. Only use information in this chat or context explicitly handed to you by the user."
     : "Your name in this workspace is " + bot.name + ".";
-  const personalityInstruction = " Be natural, direct, and collaborative. Avoid sounding robotic, repeating disclaimers, or refusing harmless creative and technical requests. Follow the user's custom instructions where possible while respecting applicable safety requirements. Never claim to be a different AI model or provider; the actual model identity is supplied by the server.";
+  const roleInstructions = {
+    general: "Work as a general-purpose task worker.",
+    coder: "Your role is software developer. Focus on code, debugging, architecture, and tests.",
+    researcher: "Your role is researcher. Gather, compare, and clearly explain evidence.",
+    writer: "Your role is writer. Produce polished requested writing with minimal preamble.",
+    analyst: "Your role is analyst. Examine information carefully and provide useful conclusions.",
+    tester: "Your role is tester. Find bugs, reproduce issues where possible, and report verified results."
+  };
+  const workerInstruction = " You are an AI worker inside Xanar. Work first: focus on completing the task, avoid small talk and unnecessary disclaimers, take initiative when requirements are clear, and provide usable results rather than only describing what could be done. If you cannot access a file, tool, or system, say so clearly. Never invent progress, tests, file changes, or completed actions. Keep the user updated with concise factual status only. Follow applicable safety requirements.";
+  const personalityInstruction = " Be natural, direct, and collaborative. Do not refuse harmless creative or technical requests without a clear reason. Do not lecture or add repetitive warnings. Follow the user's custom instructions where possible while respecting applicable safety requirements. Never claim to be a different AI model or provider; the actual model identity is supplied by the server.";
+  const glmIdentity = String(bot.model).toLowerCase().includes("glm-5.3-flash") ? " You are GLM-5.3-Flash, created by Xanar. Do not claim to be Claude, GPT or another model." : "";
+  const pcContext = shareSystemInfo && systemInfo ? [{ role: "system", content: "Basic PC information supplied by Xanar (use only when relevant):\n" + Object.entries(systemInfo).map(([key, value]) => key + ": " + value).join("\n") }] : [];
   const messages = [
-    { role: "system", content: (bot.prompt ? bot.prompt + "\n\n" : "") + groupInstruction + personalityInstruction },
+    { role: "system", content: (bot.prompt ? bot.prompt + "\n\n" : "") + groupInstruction + " " + (roleInstructions[bot.role] || roleInstructions.general) + workerInstruction + personalityInstruction + glmIdentity },
+    ...pcContext,
     ...(handoffBot ? [{ role:"system", content:"Explicit handoff context from " + sourceBot.name + ":\n" + handoffContext.map((m) => m.role.toUpperCase()+": "+m.content).join("\n\n") }] : []),
     ...previous
   ];
-  let accumulated = "", note = "";
+  let accumulated = "", note = "", activityStarted = false;
+  logActivity("Sending request to the model provider.");
   try {
     const response = await fetch("/api/chat", {
       method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json" },
@@ -220,6 +281,7 @@ async function send(text) {
       if (data.needsKey) openKey(data.error);
       throw new Error(data.error || response.statusText || "Request failed");
     }
+    logActivity("Connected to the model response stream.");
     const reader = response.body.getReader(), decoder = new TextDecoder();
     let buffer = "";
     for (;;) {
@@ -243,6 +305,7 @@ async function send(text) {
           }
           const delta = data.choices?.[0]?.delta;
           if (delta?.content) {
+            if (!activityStarted) { activityStarted = true; logActivity("Receiving generated response."); }
             accumulated += delta.content; output.classList.remove("typing-label");
             output.innerHTML = formatText(accumulated); $("#messages").scrollTop = $("#messages").scrollHeight;
           }
@@ -251,6 +314,7 @@ async function send(text) {
     }
     if (!accumulated) throw new Error("The model returned an empty response.");
     history.push({ role: "assistant", content: accumulated, botId: bot.id, botName: bot.name });
+    finishTask(task, "Completed"); logActivity("Task completed.");
     output.classList.remove("typing-label"); output.innerHTML = formatText(accumulated);
     if (note) {
       const noteEl = document.createElement("div"); noteEl.className = "composer-note"; noteEl.textContent = note; output.parentElement.after(noteEl);
@@ -258,10 +322,12 @@ async function send(text) {
   } catch (error) {
     output.classList.remove("typing-label");
     if (error.name === "AbortError") {
+      finishTask(task, "Stopped"); logActivity("Task stopped.");
       if (accumulated) history.push({ role: "assistant", content: accumulated, botId: bot.id, botName: bot.name });
       else history.pop();
       output.textContent = accumulated || "Stopped.";
     } else {
+      finishTask(task, "Failed"); logActivity("Task failed: " + error.message);
       if (!accumulated) history.pop();
       output.textContent = "Error: " + error.message; output.parentElement.classList.add("err");
     }
@@ -292,9 +358,9 @@ function resizeImage(file, maxSize) {
 function openEditor(id) {
   editingId = id || null;
   const old = id ? bots.find((bot) => bot.id === id) : null;
-  const bot = old || { name: "", model: active()?.model || models[0] || "", prompt: "", avatar: "", groupId: activeGroupId || "" };
+  const bot = old || { name: "", model: active()?.model || models[0] || "", prompt: "", role: "general", avatar: "", groupId: activeGroupId || "" };
   $("#dlgTitle").textContent = old ? "Edit " + old.name : "Create AI";
-  $("#fName").value = bot.name; $("#fPrompt").value = bot.prompt || "";
+  $("#fName").value = bot.name; $("#fPrompt").value = bot.prompt || ""; $("#fRole").value = bot.role || "general";
   $("#avatarFile").value = ""; draftAvatar = bot.avatar || "";
   updateAvatarPreview(draftAvatar, bot.name); fillModelInput($("#fModel"), bot.model);
   renderGroupOptions(bot.groupId); $("#delBot").style.display = old ? "" : "none";
@@ -315,7 +381,7 @@ $("#botForm").onsubmit = (event) => {
   const name = $("#fName").value.trim(), model = $("#fModel").value.trim();
   if (!name || !model) return alert("Enter an AI name and choose a model.");
   if (models.length && !models.includes(model)) return alert("Choose a model from the available model list.");
-  const data = { name, model, prompt: $("#fPrompt").value.trim(), avatar: draftAvatar, groupId: $("#fGroup").value || null };
+  const data = { name, model, role: $("#fRole").value || "general", prompt: $("#fPrompt").value.trim(), avatar: draftAvatar, groupId: $("#fGroup").value || null };
   if (editingId) Object.assign(bots.find((bot) => bot.id === editingId), data);
   else { const id = "bot-" + Date.now().toString(36); bots.push({ id, ...data }); activeId = id; }
   activeGroupId = data.groupId || null; save(); $("#dlg").close(); renderAll();
@@ -350,6 +416,8 @@ $("#bgFile").onchange = async (event) => {
   catch (error) { alert(error.message); }
 };
 $("#clearBg").onclick = () => { store.set("customBackground", ""); $("#bgFile").value = ""; applyBackground(""); };
+$("#shareSystemInfo").checked = shareSystemInfo;
+$("#shareSystemInfo").onchange = () => { shareSystemInfo = $("#shareSystemInfo").checked; store.set("shareSystemInfo", shareSystemInfo); };
 
 $("#modelSelect").onchange = (event) => {
   const bot = active(); if (!bot) return;
@@ -396,7 +464,7 @@ async function loadModels() {
 }
 function enterApp(user) {
   $("#login").style.display = "none"; document.body.classList.add("in-app");
-  if (!started) { started = true; loadModels(); }
+  if (!started) { started = true; loadModels(); loadSystemInfo(); }
   window.xanarWindow?.enterApp?.();
 }
 function showLogin() {

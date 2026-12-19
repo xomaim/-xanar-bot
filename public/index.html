@@ -4,7 +4,7 @@
 <body>
 <div id="windowBar"><div class="window-drag"><span class="window-mark">X</span><span>Xanardevbuild</span></div><div class="window-actions"><button type="button" id="winMin" aria-label="Minimise">−</button><button type="button" id="winMax" aria-label="Maximise">□</button><button type="button" id="winClose" aria-label="Close">×</button></div></div>
 <section id="login">
-  <div class="l-art"><div id="art"></div></div>
+  <div class="l-art"><div id="art"><img src="miku-login.jpg" alt="Miku artwork"></div></div>
   <form class="l-form" id="loginForm" autocomplete="on">
     <h1>hello daddy</h1><p class="sub">Please sign in to continue</p>
     <p class="sub first" id="firstRun" hidden>First time? Pick any username and password. They stay on this computer.</p>
@@ -28,12 +28,20 @@
       <textarea id="input" rows="1" placeholder="Message your AI…"></textarea><button class="send" id="send" title="Send">↑</button></form>
     <div class="composer-note" id="composerNote">In a group, say “pass that onto [AI name]” to hand work to another AI.</div>
   </main>
+  <aside class="work-panel">
+    <div class="work-panel-head"><div><span class="eyebrow">XANAR / LIVE</span><h3>Work activity</h3></div><span id="workStatus" class="work-status">Idle</span></div>
+    <div class="work-current"><span class="field-caption">CURRENT TASK</span><div id="currentTask">No active task</div></div>
+    <div class="panel-section"><span class="field-caption">LIVE ACTIVITY</span><div id="activityLog" class="activity-log"><div class="panel-empty">Activity will appear when an AI starts working.</div></div></div>
+    <div class="panel-section"><span class="field-caption">TASK BOARD</span><div id="taskBoard" class="task-board"><div class="panel-empty">No tasks yet.</div></div></div>
+    <div class="pc-summary"><span class="field-caption">PC CONTEXT</span><div id="pcSummary">PC information not loaded</div></div>
+  </aside>
 </div>
 <dialog id="dlg" class="editor-dialog"><form method="dialog" id="botForm">
   <div class="dialog-head"><div><span class="eyebrow">WORKSPACE</span><h3 id="dlgTitle">Create AI</h3></div><button type="button" class="icon-close" id="cancel">×</button></div>
   <div class="avatar-editor"><div class="avatar-preview" id="avatarPreview">AI</div><div class="avatar-upload"><label class="upload-button" for="avatarFile">Upload profile picture</label><input id="avatarFile" type="file" accept="image/*"><small>Square images work best. The picture stays on this computer.</small></div></div>
   <label class="form-field">AI name<input id="fName" required maxlength="28" placeholder="e.g. Editor"></label>
-  <label class="form-field">Model<input id="fModel" list="modelOptions" placeholder="Search available models…" autocomplete="off"></label>
+  <label class="form-field">Model<input id="fModel" list="modelOptions" placeholder="Search available models…" autocomplete="off"></label><datalist id="modelOptions"></datalist>
+  <label class="form-field">Worker role<select id="fRole"><option value="general">General worker</option><option value="coder">Coder</option><option value="researcher">Researcher</option><option value="writer">Writer</option><option value="analyst">Analyst</option><option value="tester">Tester</option></select></label>
   <label class="form-field">Group<select id="fGroup"></select></label>
   <label class="form-field">Instructions<textarea id="fPrompt" rows="5" placeholder="Describe what this AI should focus on…"></textarea></label>
   <div class="actions"><button type="button" class="danger" id="delBot">Delete AI</button><span class="spacer"></span><button type="button" class="ghost" id="cancelBottom">Cancel</button><button class="primary" id="saveBot">Save AI</button></div>
@@ -47,6 +55,7 @@
 <dialog id="settingsDlg" class="small-dialog"><form method="dialog" id="settingsForm">
   <div class="dialog-head"><div><span class="eyebrow">PREFERENCES</span><h3>Settings</h3></div><button type="button" class="icon-close" id="settingsClose">×</button></div>
   <p class="dialog-hint">Choose an image to use behind the workspace. It is saved locally on this computer.</p>
+  <label class="form-field"><input type="checkbox" id="shareSystemInfo"> Share basic PC information with AI providers (Windows, CPU, GPU, RAM, display and free disk space). No files or passwords are shared.</label>
   <label class="form-field">Custom background<input id="bgFile" type="file" accept="image/*"></label>
   <div class="actions"><button type="button" class="ghost" id="clearBg">Restore black background</button><span class="spacer"></span><button type="button" class="primary" id="settingsDone">Done</button></div>
 </form></dialog>
