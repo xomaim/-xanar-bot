@@ -425,6 +425,7 @@ $("#modelSelect").onchange = (event) => {
   bot.model = event.target.value; save(); renderSidebar();
 };
 $("#menu").onclick = () => $(".sidebar").classList.toggle("open");
+$("#activityToggle").onclick = () => $(".work-panel").classList.toggle("visible");
 const input = $("#input");
 input.oninput = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 180) + "px"; };
 input.onkeydown = (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!busy) $("#form").requestSubmit(); } };
