@@ -19,14 +19,18 @@
     <div id="groupList" class="group-list"></div><div class="sidebar-footer">XANAR WORKSPACE</div>
   </aside>
   <main class="main">
-    <header class="top"><button class="menu" id="menu" aria-label="Open workspace">☰</button><div class="top-context"><div class="pill" id="botPill">No AI selected</div><div class="context-caption" id="contextCaption">Choose an AI or group</div></div>
-      <div class="top-right"><div class="model-wrap"><span class="field-caption">MODEL</span><select id="modelSelect" aria-label="Choose model"></select></div>
-      <button class="ghost" id="editBot">Edit AI</button><button class="ghost" id="settingsBtn" title="Settings">⚙</button><button class="ghost key-button" id="keyBtn" title="NVIDIA API key">Key</button></div>
+    <header class="top"><button class="menu" id="menu" aria-label="Open workspace">☰</button><span class="top-brand">XANAR</span>
+      <div class="top-right"><button class="ghost" id="activityToggle" type="button">Activity</button><button class="ghost" id="editBot">Edit AI</button><button class="ghost" id="settingsBtn" title="Settings">⚙</button><button class="ghost key-button" id="keyBtn" title="NVIDIA API key">Key</button></div>
     </header>
-    <div class="messages" id="messages"></div>
-    <form class="composer" id="form"><div class="composer-tools"><label class="effort-label" for="effortSelect">TASK EFFORT</label><select id="effortSelect" title="Choose task effort"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div>
-      <textarea id="input" rows="1" placeholder="Message your AI…"></textarea><button class="send" id="send" title="Send">↑</button></form>
-    <div class="composer-note" id="composerNote">In a group, say “pass that onto [AI name]” to hand work to another AI.</div>
+    <section class="workbench" id="workbench">
+      <div class="messages" id="messages"></div>
+      <form class="composer" id="form">
+        <textarea id="input" rows="1" placeholder="Ask your AI to build something…"></textarea>
+        <div class="composer-bottom"><div class="composer-tools"><select id="modelSelect" aria-label="Choose model"></select><select id="effortSelect" title="Choose task effort"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div><button class="send" id="send" title="Send">↑</button></div>
+      </form>
+      <div class="workspace-meta"><div class="meta-left"><span class="pill" id="botPill">No AI selected</span><span class="meta-separator">/</span><span id="contextCaption">Choose an AI or group</span><span class="meta-separator">/</span><span>Local</span></div><span class="meta-right">Xanar workspace</span></div>
+      <div class="composer-note" id="composerNote">In a group, say “pass that onto [AI name]” to hand work to another AI.</div>
+    </section>
   </main>
   <aside class="work-panel">
     <div class="work-panel-head"><div><span class="eyebrow">XANAR / LIVE</span><h3>Work activity</h3></div><span id="workStatus" class="work-status">Idle</span></div>
